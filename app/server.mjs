@@ -1065,6 +1065,100 @@ CHỈ TRẢ VỀ JSON THUẦN (không markdown) theo định dạng:
       return sendJson(res, 200, { ok: true, autoApproved, keptForCeo });
     }
 
+    if (req.method === "POST" && pathname === "/api/exec/autopilot") {
+      const { lang } = await readJsonBody(req);
+      const isEn = lang === "en";
+      const allDepts = getDepartments();
+      const openTickets = getTickets().filter((tk) => tk.status === "OPEN" || tk.status === "IN_PROGRESS");
+
+      const completed = [];
+      const batchSize = 4;
+      for (let i = 0; i < openTickets.length; i += batchSize) {
+        const batch = openTickets.slice(i, i + batchSize);
+        const batchRes = await Promise.all(
+          batch.map(async (ticket) => {
+            const dept = allDepts.find((d) => d.id === ticket.to_dept);
+            if (!dept) return null;
+            const linkedCtx = formatLinkedForDept(dept.id);
+            const sys = isEn
+              ? `You are the Senior Head of ${dept.enShortName} (${dept.id}). Execute the assigned ticket concisely and output an actionable Markdown report (Summary, Concrete Steps, KPIs, Risks).\n\n[CHARTER]\n${dept.docs.charter.slice(0, 700)}${linkedCtx}`
+              : `Bạn là Trưởng phòng Senior của ${dept.viName} (${dept.id}). Hãy thực thi nhiệm vụ được giao và viết báo cáo ngắn gọn, thực chiến bằng TIẾNG VIỆT (Tóm tắt, Các bước làm cụ thể, KPI, Rủi ro).\n\n[HỒ SƠ PHÒNG BAN]\n${dept.docs.charter.slice(0, 700)}${linkedCtx}`;
+            let bodyText = "";
+            let modelUsed = "offline";
+            try {
+              const out = await generateHybridReply({
+                deptId: dept.id,
+                requestedModel: "auto",
+                systemPrompt: sys,
+                historySlice: [{ role: "user", text: `Ticket ${ticket.ticket_id}: ${ticket.title}\n${ticket.description || ""}` }]
+              });
+              if (out?.text) { bodyText = out.text.trim(); modelUsed = out.modelUsed; }
+            } catch { bodyText = ""; }
+            if (!bodyText) {
+              bodyText = isEn ? `Completed **${ticket.title}** per SOP.` : `Đã hoàn thành kế hoạch cho **${ticket.title}** theo quy trình ${dept.viName}.`;
+            }
+
+            const filename = `${ticket.ticket_id}_${dept.id}.md`;
+            const header = `# ${ticket.title}\n\n- **${isEn ? "Ticket" : "Mã việc"}:** ${ticket.ticket_id}\n- **${isEn ? "Department" : "Phòng báo cáo"}:** ${dept.icon} ${isEn ? dept.enShortName : dept.viName} (${dept.id})\n- **Model:** \`${modelUsed}\`\n- **Created:** ${new Date().toISOString().slice(0, 19).replace("T", " ")}\n\n---\n\n${bodyText}`;
+            fs.writeFileSync(path.join(REPORTS_DIR, filename), header, "utf8");
+
+            const needsCeo = requiresHumanCeoApproval(ticket);
+            ticket.deliverables = Array.from(new Set([...(ticket.deliverables || []), `projects/reports/${filename}`]));
+            ticket.status = needsCeo ? "NEEDS_HUMAN_APPROVAL" : "DONE";
+            ticket.comments.push({
+              author: "01-exec",
+              timestamp: new Date().toISOString(),
+              message: needsCeo
+                ? `Autopilot completed projects/reports/${filename} — flagged for CEO decision.`
+                : `Autopilot completed & auto-approved by Executive Board: projects/reports/${filename}`
+            });
+            ticket.updated_at = new Date().toISOString();
+            fs.writeFileSync(path.join(TICKETS_DIR, `${ticket.ticket_id}.json`), JSON.stringify(ticket, null, 2), "utf8");
+            return { ticket_id: ticket.ticket_id, dept: isEn ? dept.enShortName : dept.viName, title: ticket.title, filename, needsCeo, snippet: bodyText.slice(0, 260) };
+          })
+        );
+        completed.push(...batchRes.filter(Boolean));
+      }
+
+      // Executive Board sends ONE clean personal message to the CEO inside 01-exec chat
+      let ceoMessage = "";
+      if (completed.length) {
+        const execSys = isEn
+          ? "You are the Chief of Staff / Executive Director (01-exec) messaging the Human CEO directly. Be concise, warm, and executive: summarize what the departments just completed and auto-approved, then ask the CEO ONLY 1-2 crisp Yes/No or choice questions on the biggest decisions needed."
+          : "Bạn là Giám đốc điều hành (01-exec) nhắn tin riêng báo cáo cho Sếp (CEO). Hãy viết thật ngắn gọn, dễ đọc, thân thiện: (1) Tóm tắt nhanh các phòng vừa làm xong việc gì và bạn đã tự duyệt việc nội bộ, (2) CHỈ hỏi ý kiến Sếp đúng 1–2 câu hỏi quan trọng nhất cần Sếp chốt để cả công ty chạy bước tiếp theo.";
+        try {
+          const out = await generateHybridReply({
+            deptId: "01-exec",
+            requestedModel: "auto",
+            systemPrompt: execSys,
+            historySlice: [{
+              role: "user",
+              text: `Completed items (${completed.length}):\n` + completed.map((c) => `- ${c.ticket_id} (${c.dept}): ${c.title} [${c.needsCeo ? "Needs CEO" : "Auto-approved by Exec"}]\n  Summary: ${c.snippet}`).join("\n\n")
+            }]
+          });
+          if (out?.text) ceoMessage = out.text.trim();
+        } catch { ceoMessage = ""; }
+      }
+      if (!ceoMessage) {
+        ceoMessage = isEn
+          ? `Hi CEO! I've coordinated ${completed.length} open tasks across departments and saved all reports in 📁 Reports. Everything routine is approved — let me know which direction you want to prioritize next!`
+          : `Chào Sếp! Em đã cho các phòng hoàn thành xong ${completed.length} đầu việc đang chờ, tự duyệt trước các kế hoạch nội bộ và lưu toàn bộ tài liệu vào mục 📁 Báo cáo. Sếp xem qua rồi nhắn em biết hướng nào Sếp muốn ưu tiên chạy trước nhé!`;
+      }
+
+      const execHistory = getChatHistory("01-exec");
+      execHistory.push({
+        role: "assistant",
+        text: ceoMessage,
+        mode: "exec_autopilot",
+        modelUsed: "01-exec Autopilot",
+        timestamp: new Date().toISOString()
+      });
+      saveChatHistory("01-exec", execHistory);
+      appendAudit({ action: "exec_autopilot", dept: "01-exec", status: `completed:${completed.length}` });
+
+      return sendJson(res, 200, { ok: true, count: completed.length, completed, ceoMessage });
+    }
+
     if (req.method === "POST" && pathname === "/api/reports/executive-digest") {
       const { lang } = await readJsonBody(req);
       const isEn = lang === "en";

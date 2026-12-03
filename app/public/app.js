@@ -26,6 +26,8 @@ const I18N = {
     selectReportHint: "Chọn một báo cáo bên trái để đọc nội dung chi tiết.",
     btnAskReport: "💬 Hỏi thêm phòng báo cáo",
     btnExecTriage: "🧭 Giám đốc tự lọc & duyệt việc nhỏ",
+    btnAutopilot: "🤖 Giám đốc tự chạy hết & nhắn hỏi Sếp",
+    autopilotRunning: "⏳ Giám đốc đang điều phối các phòng làm việc...",
     mapTitle: "🗺️ Bản đồ Văn phòng 2D (Bấm nhân vật vào phòng • Đường kẻ = đang tương tác)",
     tabInteractions: "🔗 Tương tác",
     tabAudit: "⚡ Hoạt động",
@@ -133,6 +135,8 @@ const I18N = {
     selectReportHint: "Select a report on the left to read its full contents.",
     btnAskReport: "💬 Ask Author Department",
     btnExecTriage: "🧭 Let Executive Auto-Approve Minor Items",
+    btnAutopilot: "🤖 Executive Autopilot & Brief CEO",
+    autopilotRunning: "⏳ Executive is running all open tasks...",
     mapTitle: "🗺️ Interactive 2D Office Floor (Click avatar to enter room • Dashed lines = live handoffs)",
     tabInteractions: "🔗 Interactions",
     tabAudit: "⚡ Activity",
@@ -250,6 +254,7 @@ function applyStaticLabels() {
   document.getElementById("btn-exec-digest").textContent = t("btnExecDigest");
   document.getElementById("btn-ask-report").textContent = t("btnAskReport");
   document.getElementById("btn-exec-triage").textContent = t("btnExecTriage");
+  document.getElementById("btn-autopilot").textContent = t("btnAutopilot");
   document.getElementById("map-title").textContent = t("mapTitle");
   document.getElementById("tab-interactions").textContent = t("tabInteractions");
   document.getElementById("tab-audit").textContent = t("tabAudit");
@@ -952,6 +957,31 @@ function renderReportsVault() {
     };
   }
 }
+
+document.getElementById("btn-autopilot").onclick = async () => {
+  const btn = document.getElementById("btn-autopilot");
+  btn.disabled = true;
+  btn.textContent = t("autopilotRunning");
+  showToast(t("autopilotRunning"));
+  try {
+    const res = await fetch("/api/exec/autopilot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lang: LANG })
+    });
+    const data = await res.json();
+    showToast(`✓ ${data.count || 0} tasks completed — opening Executive message!`);
+    await fetchState();
+    SELECTED_DEPT = "01-exec";
+    switchView("chat");
+    renderChatRail();
+    renderChatHeaderAndTasks();
+    await loadChat("01-exec");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = t("btnAutopilot");
+  }
+};
 
 document.getElementById("btn-exec-triage").onclick = async () => {
   const res = await fetch("/api/exec/auto-triage", { method: "POST" });
