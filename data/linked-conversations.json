@@ -1,0 +1,92 @@
+[
+  {
+    "id": "1598398e-a586-427f-91c4-111bf7ba253a",
+    "title": "Thiết Kế Phòng Ban AI Agent",
+    "owner_dept": "01-exec",
+    "support_depts": ["03-eng", "05-design", "08-legal"],
+    "status": "ACTIVE",
+    "workspace_paths": [
+      "D:\\AICompany",
+      "d:\\SkillAgent\\01-agent-governance\\execution\\ai-company-os"
+    ],
+    "summary": "Master blueprint & live implementation of the 13-department Autonomous AI Company Virtual Office (D:\\AICompany) with 2D interactive floor map, unlimited All-Hands Meeting Room, Hybrid DeepSeek V4 + Gemini 3.5 routing, VI/EN bilingual UI, HITL/L4 Veto gates, and Vietnam/EU AI legal compliance.",
+    "key_rules": [
+      "All operational company data lives in D:\\AICompany (repo: Henry-19/ai-company-office).",
+      "Hybrid routing: DeepSeek Flash/V4 Pro for Engineering/QA/Legal/Finance/Data/Ops/MediaQA; Gemini 3.5 Flash Lite for Exec/Product/Design/Mkt/Sales/HR.",
+      "Human CEO is Final Arbiter (L3 HITL) for all external publishing, production deploys, spend, and legal commitments."
+    ]
+  },
+  {
+    "id": "7b2bafc1-929c-4f6d-80ab-b07cc320f74d",
+    "title": "Manage Social",
+    "owner_dept": "06-mkt",
+    "support_depts": ["13-media-qa-growth", "05-design", "08-legal"],
+    "status": "ACTIVE",
+    "workspace_paths": [
+      "D:\\Social\\Video study",
+      "D:\\Social\\Video skill",
+      "D:\\Social\\youtube-mystery-autopilot",
+      "D:\\Social\\avatar_dat_tap_code.jpg"
+    ],
+    "summary": "End-to-end social video production pipeline powering Đạt Tập Code (Video study explainers + Video skill tech showcases) and a separate automated mystery storytelling channel (youtube-mystery-autopilot), connected to Bot 4 Telegram social queue (4-video buffer target).",
+    "key_rules": [
+      "Never mix mystery storytelling with tech learning videos on the same growth channel.",
+      "Keep all rendered 9:16 vertical videos at 1080x1920, 35-55s, AAC >= 128kbps.",
+      "Every video must pass 13-media-qa-growth (>= 80/100 Retention Rubric) + 08-legal (AI disclosure & copyright) before Human CEO publishes."
+    ]
+  },
+  {
+    "id": "29ecc088-ee84-49f8-876c-b32a06510d3e",
+    "title": "BotChatTele",
+    "owner_dept": "12-it-ops",
+    "support_depts": ["11-data", "06-mkt", "10-hr-km"],
+    "status": "ACTIVE",
+    "workspace_paths": [
+      "D:\\BotChat",
+      "d:\\SkillAgent\\cloudflare-worker",
+      "d:\\SkillAgent\\reports"
+    ],
+    "summary": "24/7 Cloudflare Worker Telegram bot infrastructure (free tier) running Bot 1 Repo Radar (06:00 AM ICT), Bot 2 AI & Tech News (06:05 AM ICT), and Bot 4 Social Video Queue status API, mirroring daily intelligence reports to D:\\BotChat\\repoRadar and D:\\BotChat\\News.",
+    "key_rules": [
+      "Cloudflare Worker URL: skillagent-telegram-worker.henry19-ai.workers.dev.",
+      "Deduplicate covered GitHub repos and news via reports/seen_items.json.",
+      "High-value trending repos can be evaluated and converted into reusable skills via 10-hr-km."
+    ]
+  },
+  {
+    "id": "6697f3a0-5794-42d1-90e6-54c28035d8b7",
+    "title": "Analyze TikTok And Facebook Videos",
+    "owner_dept": "13-media-qa-growth",
+    "support_depts": ["06-mkt", "11-data"],
+    "status": "ACTIVE",
+    "workspace_paths": [
+      "d:\\SkillAgent\\04-media-and-content\\social-link-knowledge-extractor",
+      "D:\\AICompany\\data\\social-analytics.json",
+      "D:\\AICompany\\projects\\youtube-social\\1000FL_14DAY_SPRINT.md"
+    ],
+    "summary": "Competitor and viral video distillation workflow using zero-install yt-dlp (social-link-knowledge-extractor) to extract transcripts, opening hooks, pacing structures, tools, and GitHub repos from TikTok, Facebook, and YouTube links to fuel the 1,000 Followers in 14 Days Sprint.",
+    "key_rules": [
+      "Extract exact 3-second hook, pacing cuts, CTA phrasing, and mentioned tools/repos from outlier videos.",
+      "Pair competitor teardowns with 24h post-publish metrics in data/social-analytics.json.",
+      "Feed concrete script/hook improvements back to 06-mkt after every 24h cycle."
+    ]
+  },
+  {
+    "id": "0ca4aac6-fb6b-4ae0-8ff9-255a6f361bcf",
+    "title": "Manage Skill",
+    "owner_dept": "10-hr-km",
+    "support_depts": ["04-qa-sec", "03-eng"],
+    "status": "ACTIVE",
+    "workspace_paths": [
+      "d:\\SkillAgent",
+      "d:\\SkillAgent\\scripts\\sync-skills.ps1",
+      "d:\\SkillAgent\\scripts\\publish-public-skills.ps1"
+    ],
+    "summary": "Central governance, security auditing, syncing, and dual-repo public publishing for 35+ AI Agent Skills across 4 Topic Bundles and Standalone repos under Henry-19, syncing cleanly into C:\\Users\\ADMIN\\.gemini\\config\\skills\\.",
+    "key_rules": [
+      "Always run sync-skills.ps1 -SkipGitPull after any skill update to mirror real directories into global runtime.",
+      "Maintain sole-author commits (Henry <dangthanhdatksst@gmail.com>) and 100% English repo deliverables.",
+      "Strictly keep meta-skill-synthesizer private and excluded from all public repos."
+    ]
+  }
+]

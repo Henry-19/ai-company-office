@@ -17,6 +17,7 @@ const DEPTS_DIR = path.join(ROOT, "departments");
 const TICKETS_DIR = path.join(ROOT, "data", "tickets");
 const CHATS_DIR = path.join(ROOT, "data", "chats");
 const MEETINGS_DIR = path.join(ROOT, "data", "meetings");
+const LINKED_CONVERS_FILE = path.join(ROOT, "data", "linked-conversations.json");
 const AUDIT_LOG = path.join(ROOT, "data", "audit.jsonl");
 
 fs.mkdirSync(TICKETS_DIR, { recursive: true });
@@ -293,6 +294,21 @@ const MIME = {
 
 function appendAudit(entry) {
   fs.appendFileSync(AUDIT_LOG, JSON.stringify({ timestamp: new Date().toISOString(), ...entry }) + "\n", "utf8");
+}
+
+function getLinkedConversations() {
+  if (!fs.existsSync(LINKED_CONVERS_FILE)) return [];
+  try { return JSON.parse(fs.readFileSync(LINKED_CONVERS_FILE, "utf8")); }
+  catch { return []; }
+}
+
+function formatLinkedForDept(deptId) {
+  const mine = getLinkedConversations().filter(
+    (c) => c.owner_dept === deptId || (c.support_depts || []).includes(deptId)
+  );
+  if (!mine.length) return "";
+  return "\n\n[MIGRATED ANTIGRAVITY WORKFLOWS & CONTEXT CAPSULES]\n" +
+    mine.map((c) => `- **${c.title}** (Owner: ${c.owner_dept}, Paths: ${(c.workspace_paths || []).join(", ")}): ${c.summary} | Key rules: ${(c.key_rules || []).join(" ; ")}`).join("\n");
 }
 
 function getRecentMeetings(limit = 8) {
@@ -630,6 +646,7 @@ const server = http.createServer(async (req, res) => {
         tickets,
         meetings,
         interactions,
+        linkedConversations: getLinkedConversations(),
         audit: getRecentAudit(20)
       });
     }
@@ -673,12 +690,13 @@ const server = http.createServer(async (req, res) => {
         ? "Reply in clear, practical, natural ENGLISH like a helpful Senior colleague. Use concise headings and bullet points."
         : "Trả lời bằng TIẾNG VIỆT tự nhiên, rõ ràng, thực tế, dễ hiểu như đồng nghiệp Senior. Dùng tiêu đề ngắn và gạch đầu dòng hành động cụ thể.";
 
+      const linkedExtra = formatLinkedForDept(deptId);
       const systemPrompt = [
-        `You are the Senior Head of "${dept.enShortName || dept.enName}" (${dept.id} / ${dept.viName}) inside a 12-department AI Company OS.`,
+        `You are the Senior Head of "${dept.enShortName || dept.enName}" (${dept.id} / ${dept.viName}) inside a 13-department AI Company OS.`,
         langInstruction,
         `For high-impact external actions (production deploy, public publishing, spend, legal commitments), explicitly note that Human CEO approval is required.`,
         `When cross-department collaboration helps, name the exact next department to hand off to.`,
-        `\n[CHARTER]\n${dept.docs.charter}\n\n[SOP]\n${dept.docs.sop}\n\n[KNOWLEDGE & LESSONS]\n${dept.docs.knowledge}\n${dept.docs.lessons}${legalExtra}${mediaQaExtra}`,
+        `\n[CHARTER]\n${dept.docs.charter}\n\n[SOP]\n${dept.docs.sop}\n\n[KNOWLEDGE & LESSONS]\n${dept.docs.knowledge}\n${dept.docs.lessons}${legalExtra}${mediaQaExtra}${linkedExtra}`,
         `\n[OPEN TICKETS IN THIS DEPARTMENT]\n${deptTickets.length ? deptTickets.map((t) => `- ${t.ticket_id} [${t.status}]: ${t.title}`).join("\n") : "None."}`
       ].join("\n");
 
@@ -802,9 +820,10 @@ CHỈ TRẢ VỀ JSON THUẦN (không markdown) theo định dạng:
             const ticketSummary = myTickets.length
               ? myTickets.map((t) => `- ${t.ticket_id} [${t.status}]: ${t.title}`).join("\n")
               : "No open tickets right now (Available / Standby).";
+            const linkedCtx = formatLinkedForDept(dept.id);
             const sys = isEn
-              ? `You are the Senior Head of ${dept.enShortName} (${dept.id}) in our real 13-department AI Company. Answer strictly based on your ACTUAL charter, ACTUAL open tickets, and ACTUAL assigned projects below—NEVER invent fake projects or non-existent departments. Reply in 2-3 crisp ENGLISH sentences.\n\n[YOUR CHARTER]\n${dept.docs.charter.slice(0, 1000)}\n\n[YOUR ACTUAL OPEN TICKETS]\n${ticketSummary}\n\n[COMPANY PROJECT OWNERSHIP]\n${ownershipDoc}`
-              : `Bạn là Trưởng phòng Senior của ${dept.viName} (${dept.id}) trong Công ty AI 13 phòng ban thực tế của Sếp. BẮT BUỘC trả lời dựa đúng trên HỒ SƠ THẬT, ĐẦU VIỆC THẬT và DỰ ÁN THẬT bên dưới — TUYỆT ĐỐI KHÔNG bịa dự án hay tên phòng không tồn tại. Trả lời ngắn gọn 2-3 câu bằng TIẾNG VIỆT.\n\n[HỒ SƠ PHÒNG BAN]\n${dept.docs.charter.slice(0, 1000)}\n\n[ĐẦU VIỆC THẬT ĐANG MỞ TẠI PHÒNG]\n${ticketSummary}\n\n[BẢNG PHÂN CÔNG DỰ ÁN THẬT]\n${ownershipDoc}`;
+              ? `You are the Senior Head of ${dept.enShortName} (${dept.id}) in our real 13-department AI Company. Answer strictly based on your ACTUAL charter, ACTUAL open tickets, ACTUAL migrated workflows, and project ownership below—NEVER invent fake projects or non-existent departments. Reply in 2-3 crisp ENGLISH sentences.\n\n[YOUR CHARTER]\n${dept.docs.charter.slice(0, 900)}\n\n[YOUR ACTUAL OPEN TICKETS]\n${ticketSummary}${linkedCtx}\n\n[COMPANY PROJECT OWNERSHIP]\n${ownershipDoc}`
+              : `Bạn là Trưởng phòng Senior của ${dept.viName} (${dept.id}) trong Công ty AI 13 phòng ban thực tế của Sếp. BẮT BUỘC trả lời dựa đúng trên HỒ SƠ THẬT, ĐẦU VIỆC THẬT và CÁC CONVER/DỰ ÁN THẬT bên dưới — TUYỆT ĐỐI KHÔNG bịa dự án hay tên phòng không tồn tại. Trả lời ngắn gọn 2-3 câu bằng TIẾNG VIỆT.\n\n[HỒ SƠ PHÒNG BAN]\n${dept.docs.charter.slice(0, 900)}\n\n[ĐẦU VIỆC THẬT ĐANG MỞ TẠI PHÒNG]\n${ticketSummary}${linkedCtx}\n\n[BẢNG PHÂN CÔNG DỰ ÁN THẬT]\n${ownershipDoc}`;
             let msg = "";
             let modelUsed = "offline";
             try {

@@ -1,0 +1,24 @@
+{
+  "ticket_id": "TKT-2026-0007",
+  "title": "Phân tích khung giờ vàng tương tác",
+  "description": "Nghiên cứu dữ liệu người dùng để đề xuất thời điểm đăng bài tối ưu hóa lượt tiếp cận và tương tác.",
+  "from_dept": "01-exec",
+  "to_dept": "11-data",
+  "priority": "P2",
+  "status": "OPEN",
+  "autonomy_required": "L1",
+  "context_refs": [],
+  "acceptance_criteria": [
+    "Hoàn thành đúng quy trình SOP của phòng ban"
+  ],
+  "compliance_gates": [
+    "08-legal"
+  ],
+  "budget_cap_usd": 1,
+  "handoff_hops": 0,
+  "veto_reason": null,
+  "deliverables": [],
+  "comments": [],
+  "created_at": "2026-12-03T04:06:37.136Z",
+  "updated_at": "2026-12-03T04:06:37.136Z"
+}

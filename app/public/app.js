@@ -22,6 +22,8 @@ const I18N = {
     interactionsEmpty: "Chưa có luồng tương tác liên phòng.",
     roomInteractionsTitle: "🔗 Tương tác của phòng này",
     noRoomInteractions: "Phòng này chưa có bàn giao chéo nào.",
+    roomConversTitle: "📚 Conver đã chuyển vào phòng",
+    noRoomConvers: "Chưa có conver Antigravity nào gắn vào phòng này.",
     meetingTitle: "🗣️ Phòng Họp Công Ty (Không giới hạn số phòng)",
     meetingDesc: "Chọn bao nhiêu phòng tùy ý (hoặc bấm Họp toàn công ty 13 phòng) — các Trưởng phòng sẽ họp song song rồi Ban Giám đốc chốt kế hoạch hành động.",
     meetingPlaceholder: "Ví dụ: Kế hoạch quý này để ra mắt Web App + đạt 1,000 followers trong 2 tuần...",
@@ -116,6 +118,8 @@ const I18N = {
     interactionsEmpty: "No cross-department interactions yet.",
     roomInteractionsTitle: "🔗 Room Interactions (In / Out)",
     noRoomInteractions: "No cross-department handoffs for this room yet.",
+    roomConversTitle: "📚 Migrated Antigravity Workflows",
+    noRoomConvers: "No linked Antigravity conversations in this room yet.",
     meetingTitle: "🗣️ Company Meeting Room (Unlimited Departments)",
     meetingDesc: "Pick any number of departments (or launch a 13-department All-Hands) — Senior Heads discuss in parallel and the Executive Board locks a concrete action plan.",
     meetingPlaceholder: "e.g., Plan this sprint to ship our Web App + hit 1,000 followers in 14 days...",
@@ -222,6 +226,7 @@ function applyStaticLabels() {
   document.getElementById("tab-interactions").textContent = t("tabInteractions");
   document.getElementById("tab-audit").textContent = t("tabAudit");
   document.getElementById("panel-room-interactions-title").textContent = t("roomInteractionsTitle");
+  document.getElementById("panel-room-convers-title").textContent = t("roomConversTitle");
   document.getElementById("meeting-title").textContent = t("meetingTitle");
   document.getElementById("meeting-desc").textContent = t("meetingDesc");
   document.getElementById("meeting-topic").placeholder = t("meetingPlaceholder");
@@ -671,6 +676,22 @@ function renderChatHeaderAndTasks() {
       rInt.innerHTML = related.slice(0, 6).map((f) => {
         const dir = f.from_dept === dept.id ? `→ ${shortDept(f.to_dept)}` : `← ${shortDept(f.from_dept)}`;
         return `<div class="flow-card"><div class="flow-route"><span>${escapeHtml(dir)}</span><span class="chip-mono">${f.id}</span></div><div class="flow-title">${escapeHtml(f.title)}</div></div>`;
+      }).join("");
+    }
+  }
+
+  // Migrated Antigravity Conversations owned/supported by this room
+  const rConv = document.getElementById("dept-convers-list");
+  if (rConv) {
+    const mine = (STATE.linkedConversations || []).filter(
+      (c) => c.owner_dept === dept.id || (c.support_depts || []).includes(dept.id)
+    );
+    if (!mine.length) {
+      rConv.innerHTML = `<p class="muted">${t("noRoomConvers")}</p>`;
+    } else {
+      rConv.innerHTML = mine.map((c) => {
+        const roleBadge = c.owner_dept === dept.id ? "OWNER" : "SUPPORT";
+        return `<div class="flow-card"><div class="flow-route"><span>📌 ${escapeHtml(c.title)}</span><span class="chip-mono">${roleBadge}</span></div><div class="flow-title">${escapeHtml(c.summary.slice(0, 120))}…</div></div>`;
       }).join("");
     }
   }
