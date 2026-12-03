@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Virtual Office</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">🏢</div>
+      <div>
+        <h1 id="company-name">AI Virtual Office</h1>
+        <div class="subline">
+          <span id="workspace-path" class="chip-mono">D:\AICompany</span>
+          <span id="ai-status" class="status-pill">...</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="main-nav">
+      <button class="nav-btn active" data-view="floor" id="nav-floor"></button>
+      <button class="nav-btn" data-view="chat" id="nav-chat"></button>
+      <button class="nav-btn" data-view="inbox" id="nav-inbox">
+        <span id="nav-inbox-text"></span>
+        <span id="inbox-badge" class="count-badge hidden">0</span>
+      </button>
+    </nav>
+
+    <div class="top-controls">
+      <div class="segmented" role="group" aria-label="Language">
+        <button class="seg-btn" id="lang-vi" data-lang="vi">🇻🇳 VI</button>
+        <button class="seg-btn" id="lang-en" data-lang="en">🇬🇧 EN</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle" title="Toggle Light / Dark theme">🌙</button>
+    </div>
+  </header>
+
+  <!-- VIEW 1: OFFICE FLOOR -->
+  <section id="view-floor" class="view active">
+    <div class="container">
+      <div class="hero-card">
+        <div class="hero-text">
+          <h2 id="hero-title"></h2>
+          <p id="hero-desc"></p>
+        </div>
+        <form id="goal-form" class="goal-form">
+          <input type="text" id="goal-input" required />
+          <button type="submit" id="goal-submit" class="btn-primary"></button>
+        </form>
+      </div>
+
+      <div class="floor-toolbar">
+        <div class="floor-stats">
+          <div class="stat-box">
+            <span class="stat-label" id="lbl-active-depts"></span>
+            <strong id="floor-active-depts">12 / 12</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label" id="lbl-open-tasks"></span>
+            <strong id="floor-open-tasks">0</strong>
+          </div>
+          <div class="stat-box warn">
+            <span class="stat-label" id="lbl-hitl-tasks"></span>
+            <strong id="floor-hitl-tasks">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label" id="lbl-budget"></span>
+            <strong id="floor-budget">$15 / day</strong>
+          </div>
+        </div>
+
+        <div class="search-wrap">
+          <input type="search" id="dept-search" class="search-input" />
+        </div>
+      </div>
+
+      <div id="floor-grid"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 2: DEPARTMENT CHAT -->
+  <section id="view-chat" class="view">
+    <div class="chat-layout">
+      <aside class="dept-rail">
+        <div class="rail-title" id="rail-title"></div>
+        <div id="chat-dept-list"></div>
+      </aside>
+
+      <div class="chat-main">
+        <div class="chat-header">
+          <div class="chat-dept-info">
+            <span id="chat-icon" class="big-icon">🧭</span>
+            <div>
+              <h2 id="chat-dept-name"></h2>
+              <p id="chat-dept-role" class="muted"></p>
+            </div>
+          </div>
+          <div class="chat-header-actions">
+            <select id="chat-model-select" class="btn-outline"></select>
+            <label class="switch-wrap">
+              <input type="checkbox" id="chat-dept-toggle" checked />
+              <span id="chat-dept-toggle-text"></span>
+            </label>
+            <button class="btn-outline" id="open-docs-btn"></button>
+            <button class="btn-outline" id="clear-chat-btn"></button>
+          </div>
+        </div>
+
+        <div id="chat-messages" class="chat-messages"></div>
+        <div id="quick-prompts" class="quick-prompts"></div>
+
+        <form id="chat-form" class="chat-input-bar">
+          <textarea id="chat-input" rows="1" required></textarea>
+          <button type="submit" id="chat-send-btn" class="btn-primary"></button>
+        </form>
+      </div>
+
+      <aside class="dept-tasks-panel">
+        <div class="panel-head">
+          <h3 id="panel-tasks-title"></h3>
+        </div>
+        <form id="quick-task-form" class="quick-task-form">
+          <input type="text" id="quick-task-title" required />
+          <button type="submit" id="quick-task-btn" class="btn-small"></button>
+        </form>
+        <div id="dept-task-list" class="task-stack"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- VIEW 3: CEO APPROVAL INBOX -->
+  <section id="view-inbox" class="view">
+    <div class="container">
+      <div class="inbox-header">
+        <h2 id="inbox-title"></h2>
+        <p id="inbox-desc" class="muted"></p>
+      </div>
+      <div id="inbox-list" class="inbox-list"></div>
+
+      <div class="inbox-header" style="margin-top: 28px;">
+        <h3 id="all-tasks-title"></h3>
+      </div>
+      <div id="all-tasks-list" class="inbox-list"></div>
+    </div>
+  </section>
+
+  <!-- MODAL: DEPARTMENT DOCS & SELF-LEARNING -->
+  <div id="docs-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-title"></h3>
+        <button class="btn-outline" id="close-modal-btn"></button>
+      </div>
+      <div class="modal-tabs" id="modal-tabs">
+        <button class="mtab active" data-doc="charter" id="mtab-charter"></button>
+        <button class="mtab" data-doc="sop" id="mtab-sop"></button>
+        <button class="mtab" data-doc="knowledge" id="mtab-knowledge"></button>
+        <button class="mtab" data-doc="lessons" id="mtab-lessons"></button>
+        <button class="mtab" data-doc="policy" id="mtab-policy"></button>
+      </div>
+      <pre id="modal-doc-content" class="doc-box"></pre>
+      <form id="modal-lesson-form" class="lesson-box hidden">
+        <strong id="lesson-form-heading"></strong>
+        <input type="text" id="m-lesson-title" required />
+        <input type="text" id="m-lesson-rule" required />
+        <button type="submit" id="m-lesson-submit" class="btn-primary"></button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CROSS-DEPARTMENT HANDOFF -->
+  <div id="handoff-modal" class="modal hidden">
+    <div class="modal-card" style="max-width: 520px;">
+      <div class="modal-head">
+        <h3 id="handoff-title"></h3>
+        <button class="btn-outline" id="close-handoff-btn">✕</button>
+      </div>
+      <form id="handoff-form" class="lesson-box" style="border-top:none;padding-top:0;">
+        <label class="muted" id="handoff-dept-label"></label>
+        <select id="handoff-target-dept" class="btn-outline" style="padding:10px;"></select>
+        <label class="muted" id="handoff-task-label"></label>
+        <input type="text" id="handoff-task-title" required />
+        <textarea id="handoff-task-desc" rows="3" style="border:1px solid var(--border);border-radius:8px;padding:9px;background:var(--bg);color:var(--text);font-family:var(--font);"></textarea>
+        <button type="submit" id="handoff-submit-btn" class="btn-primary"></button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

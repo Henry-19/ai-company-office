@@ -1,0 +1,6 @@
+.env
+data/audit.jsonl
+data/chats/*.json
+node_modules/
+.DS_Store
+Thumbs.db

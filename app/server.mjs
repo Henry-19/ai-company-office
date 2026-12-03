@@ -1,0 +1,755 @@
+#!/usr/bin/env node
+/**
+ * D:\AICompany — Friendly Virtual Office Backend
+ * Zero external npm dependencies. Supports live Gemini API chat per department
+ * with automatic offline SOP fallback, company-wide goal decomposition,
+ * Shared Blackboard tickets, HITL approvals, and Senior Self-Learning.
+ */
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+const PUBLIC_DIR = path.join(__dirname, "public");
+const DEPTS_DIR = path.join(ROOT, "departments");
+const TICKETS_DIR = path.join(ROOT, "data", "tickets");
+const CHATS_DIR = path.join(ROOT, "data", "chats");
+const AUDIT_LOG = path.join(ROOT, "data", "audit.jsonl");
+
+fs.mkdirSync(TICKETS_DIR, { recursive: true });
+fs.mkdirSync(CHATS_DIR, { recursive: true });
+
+// Load API keys from D:\AICompany\.env
+function loadEnvVar(name) {
+  if (process.env[name]) return process.env[name].trim();
+  const envPath = path.join(ROOT, ".env");
+  if (!fs.existsSync(envPath)) return "";
+  const raw = fs.readFileSync(envPath, "utf8");
+  const m = raw.match(new RegExp(`^\\s*${name}\\s*=\\s*["']?([^"'\\r\\n]+)["']?`, "m"));
+  return m ? m[1].trim() : "";
+}
+
+const GEMINI_API_KEY = loadEnvVar("GEMINI_API_KEY");
+const DEEPSEEK_API_KEY = loadEnvVar("DEEPSEEK_API_KEY");
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const DEEPSEEK_FLASH_MODEL = process.env.DEEPSEEK_FLASH_MODEL || "deepseek-flash";
+const DEEPSEEK_PRO_MODEL = process.env.DEEPSEEK_PRO_MODEL || "deepseek-v4-pro";
+
+// Smart per-department model routing (Hybrid DeepSeek V4 + Gemini 3.5 Flash Lite)
+const DEPT_DEFAULT_MODEL = {
+  "01-exec": "gemini-3.5-flash-lite",
+  "02-product": "gemini-3.5-flash-lite",
+  "03-eng": DEEPSEEK_FLASH_MODEL,
+  "04-qa-sec": DEEPSEEK_FLASH_MODEL,
+  "05-design": "gemini-3.5-flash-lite",
+  "06-mkt": "gemini-3.5-flash-lite",
+  "07-sales": "gemini-3.5-flash-lite",
+  "08-legal": DEEPSEEK_FLASH_MODEL,
+  "09-finance": DEEPSEEK_FLASH_MODEL,
+  "10-hr-km": "gemini-3.5-flash-lite",
+  "11-data": DEEPSEEK_FLASH_MODEL,
+  "12-it-ops": DEEPSEEK_FLASH_MODEL
+};
+
+const portIdx = process.argv.indexOf("--port");
+const PORT = portIdx !== -1 ? Number(process.argv[portIdx + 1]) : Number(process.env.PORT || 4173);
+
+const DEPT_UI = {
+  "01-exec": {
+    icon: "🧭",
+    viName: "Ban Giám đốc",
+    enShortName: "Executive Board",
+    shortRole: "Điều phối chung & Chia việc",
+    enShortRole: "Coordination & Goal Splitting",
+    quickPrompts: [
+      "Hôm nay công ty đang có những việc nào cần tôi ưu tiên nhất?",
+      "Lập kế hoạch 7 ngày để ra mắt MVP Web App + 3 video YouTube kéo traffic.",
+      "Tóm tắt tiến độ các phòng ban trong 5 gạch đầu dòng."
+    ],
+    enQuickPrompts: [
+      "What are the top priorities across the company today?",
+      "Create a 7-day plan to launch an MVP Web App + 3 YouTube videos.",
+      "Summarize all department progress in 5 bullet points."
+    ]
+  },
+  "02-product": {
+    icon: "📋",
+    viName: "Phòng Sản phẩm",
+    enShortName: "Product & BA",
+    shortRole: "Ý tưởng, PRD & Tính năng MVP",
+    enShortRole: "Ideas, PRD & MVP Scope",
+    quickPrompts: [
+      "Giúp tôi chốt phạm vi MVP gọn nhất cho ý tưởng app mới.",
+      "Tính năng nào nên cắt bỏ để làm một mình kịp trong 2 tuần?",
+      "Viết User Story và tiêu chí nghiệm thu cho tính năng đăng nhập."
+    ],
+    enQuickPrompts: [
+      "Help me lock the leanest MVP scope for a new app idea.",
+      "Which features should I cut to ship solo within 2 weeks?",
+      "Write User Stories and Gherkin acceptance criteria for login."
+    ]
+  },
+  "03-eng": {
+    icon: "💻",
+    viName: "Phòng Kỹ thuật",
+    enShortName: "Engineering & R&D",
+    shortRole: "Code Web, App & Kiến trúc",
+    enShortRole: "Web, Mobile App & Architecture",
+    quickPrompts: [
+      "Đề xuất tech stack miễn phí/giá rẻ nhất để dựng web + app một mình.",
+      "Thiết kế cấu trúc database cho hệ thống quản lý người dùng.",
+      "Giải thích cách tối ưu tốc độ tải trang và bảo mật API."
+    ],
+    enQuickPrompts: [
+      "Recommend the best low-cost tech stack for a solo web + mobile app.",
+      "Design a normalized database schema for user accounts and billing.",
+      "How do I optimize page speed and secure my REST API?"
+    ]
+  },
+  "04-qa-sec": {
+    icon: "🛡️",
+    viName: "QA & Bảo mật",
+    enShortName: "QA & Security",
+    shortRole: "Kiểm thử & Chống lỗi/lộ dữ liệu",
+    enShortRole: "Testing & AppSec Guardrails",
+    quickPrompts: [
+      "Lập checklist kiểm thử trước khi đưa web/app lên mạng.",
+      "Kiểm tra các rủi ro bảo mật phổ biến nhất khi dùng AI API.",
+      "Cách phát hiện sớm lộ API key hoặc lỗi giao diện."
+    ],
+    enQuickPrompts: [
+      "Create a pre-launch QA checklist for my web/mobile app.",
+      "Audit common OWASP security risks when integrating AI APIs.",
+      "How can I catch leaked secrets and console errors automatically?"
+    ]
+  },
+  "05-design": {
+    icon: "🎨",
+    viName: "Phòng Thiết kế",
+    enShortName: "UI/UX & Brand",
+    shortRole: "Giao diện UI/UX & Thumbnail",
+    enShortRole: "UI/UX Systems & Thumbnails",
+    quickPrompts: [
+      "Gợi ý bảng màu và bố cục giao diện dễ dùng cho người không rành công nghệ.",
+      "Đề xuất 3 ý tưởng Thumbnail YouTube tỷ lệ click cao.",
+      "Thiết kế 5 trạng thái màn hình (trống, đang tải, lỗi, đầy đủ) cho trang chủ."
+    ],
+    enQuickPrompts: [
+      "Suggest a clean color palette and layout for non-technical users.",
+      "Propose 3 high-CTR YouTube thumbnail concepts.",
+      "Specify all 5 UI states (empty, loading, error, partial, ideal) for home."
+    ]
+  },
+  "06-mkt": {
+    icon: "🎬",
+    viName: "Marketing & YouTube",
+    enShortName: "Marketing & Media",
+    shortRole: "Kịch bản, Video, Shorts & SEO",
+    enShortRole: "Scripts, YouTube, Shorts & SEO",
+    quickPrompts: [
+      "Gợi ý 5 chủ đề video YouTube/Shorts đang dễ viral cho người tự học công nghệ.",
+      "Viết kịch bản YouTube Shorts 60 giây có hook 3 giây đầu cực cuốn.",
+      "Lên lịch đăng bài 30 ngày kết hợp YouTube dài + Shorts + TikTok."
+    ],
+    enQuickPrompts: [
+      "Suggest 5 viral YouTube/Shorts topics for indie builders.",
+      "Write a 60-second YouTube Shorts script with a strong 3-second hook.",
+      "Build a 30-day calendar combining Long-form + Shorts + TikTok."
+    ]
+  },
+  "07-sales": {
+    icon: "🤝",
+    viName: "Kinh doanh & CSKH",
+    enShortName: "Sales & Support",
+    shortRole: "Kiếm tiền, Gói bán & Hỗ trợ",
+    enShortRole: "Monetization, Offers & FAQ",
+    quickPrompts: [
+      "Thiết kế phễu kiếm tiền kết hợp YouTube + sản phẩm số / SaaS nhỏ.",
+      "Gợi ý mức giá hợp lý cho gói Pro dành cho người dùng Việt Nam.",
+      "Soạn bộ câu trả lời FAQ thân thiện cho khách hàng mới."
+    ],
+    enQuickPrompts: [
+      "Design a monetization funnel pairing YouTube with a micro-SaaS.",
+      "Suggest smart pricing tiers for indie software users.",
+      "Draft a friendly onboarding FAQ for new customers."
+    ]
+  },
+  "08-legal": {
+    icon: "⚖️",
+    viName: "Phòng Pháp chế",
+    enShortName: "Legal & Compliance",
+    shortRole: "Luật AI VN, PDPL, Bản quyền",
+    enShortRole: "AI Law, Privacy & Copyright",
+    quickPrompts: [
+      "Làm video dùng giọng AI đăng YouTube cần gắn nhãn gì theo Luật AI VN 134/2025?",
+      "Web app thu thập email người dùng Việt Nam cần tuân thủ gì theo luật PDPL?",
+      "Kiểm tra rủi ro bản quyền nhạc, hình ảnh và thư viện mã nguồn mở."
+    ],
+    enQuickPrompts: [
+      "What disclosures are required for AI voiceovers on YouTube & under AI laws?",
+      "What privacy controls are required when collecting user emails (GDPR/PDPL)?",
+      "Check copyright risks for stock music, visuals, and open-source licenses."
+    ]
+  },
+  "09-finance": {
+    icon: "💰",
+    viName: "Tài chính & Chi phí",
+    enShortName: "Finance & FinOps",
+    shortRole: "Ngân sách AI, Cloud & Lợi nhuận",
+    enShortRole: "AI Budgets, Cloud & ROI",
+    quickPrompts: [
+      "Dự toán chi phí tối thiểu mỗi tháng để vận hành web app + kênh YouTube.",
+      "Cách tiết kiệm 70% chi phí token AI khi dùng nhiều phòng ban.",
+      "Tạo mẫu theo dõi thu chi đơn giản cho solo founder."
+    ],
+    enQuickPrompts: [
+      "Estimate the leanest monthly budget to run a web app + YouTube channel.",
+      "How do I cut AI token costs by 70% using model routing?",
+      "Create a simple monthly P&L tracker for a solo founder."
+    ]
+  },
+  "10-hr-km": {
+    icon: "🧠",
+    viName: "Nhân sự AI & Tự học",
+    enShortName: "Agent HR & Learning",
+    shortRole: "Nâng cấp SOP & Rút kinh nghiệm",
+    enShortRole: "SOP Evolution & Post-Mortems",
+    quickPrompts: [
+      "Tổng hợp các bài học kinh nghiệm gần đây của công ty.",
+      "Đề xuất cách cải tiến quy trình để tôi tiết kiệm thời gian mỗi ngày.",
+      "Khi nào tôi nên thêm hoặc tạm tắt bớt một phòng ban?"
+    ],
+    enQuickPrompts: [
+      "Summarize recent post-mortem lessons across departments.",
+      "Suggest workflow improvements to save 1 hour every day.",
+      "When should I enable or pause a department?"
+    ]
+  },
+  "11-data": {
+    icon: "📊",
+    viName: "Dữ liệu & Phân tích",
+    enShortName: "Data & Analytics",
+    shortRole: "Chỉ số App, Kênh & Tối ưu",
+    enShortRole: "KPIs, Retention & A/B Tests",
+    quickPrompts: [
+      "3 chỉ số quan trọng nhất cần xem mỗi tuần cho cả App và YouTube là gì?",
+      "Phân tích nguyên nhân người xem rời bỏ video ở 30 giây đầu.",
+      "Cách thiết kế thử nghiệm A/B cho tiêu đề và thumbnail."
+    ],
+    enQuickPrompts: [
+      "What are the 3 North Star weekly metrics for Apps and YouTube?",
+      "Diagnose why viewers drop off in the first 30 seconds.",
+      "How to run clean A/B tests on titles and thumbnails?"
+    ]
+  },
+  "12-it-ops": {
+    icon: "⚙️",
+    viName: "Hạ tầng & Vận hành",
+    enShortName: "IT Ops & SRE",
+    shortRole: "Deploy, Backup & Ổn định",
+    enShortRole: "Deploy, Backups & Uptime",
+    quickPrompts: [
+      "Hướng dẫn deploy web miễn phí, ổn định lên Cloudflare hoặc Vercel.",
+      "Lập kế hoạch sao lưu dữ liệu tự động cho thư mục dự án.",
+      "Checklist an toàn trước khi bấm nút phát hành bản mới."
+    ],
+    enQuickPrompts: [
+      "How do I deploy a web app cleanly on Cloudflare free tier?",
+      "Design an automated backup plan for my project folder.",
+      "Give me a zero-downtime pre-release deployment checklist."
+    ]
+  }
+};
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml"
+};
+
+function appendAudit(entry) {
+  fs.appendFileSync(AUDIT_LOG, JSON.stringify({ timestamp: new Date().toISOString(), ...entry }) + "\n", "utf8");
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", (c) => {
+      data += c;
+      if (data.length > 1_000_000) { reject(new Error("Payload too large")); req.destroy(); }
+    });
+    req.on("end", () => {
+      try { resolve(data ? JSON.parse(data) : {}); }
+      catch { reject(new Error("Invalid JSON")); }
+    });
+  });
+}
+
+function sendJson(res, status, obj) {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(obj));
+}
+
+function parsePolicy(raw, fallbackId) {
+  const get = (k) => {
+    const m = raw.match(new RegExp(`^${k}:\\s*"?([^"\\r\\n]+)"?`, "m"));
+    return m ? m[1].trim() : "";
+  };
+  return {
+    id: get("department_id") || fallbackId,
+    enName: get("name") || fallbackId,
+    tier: get("tier") || "core",
+    enabled: get("enabled") !== "false",
+    autonomy_level: get("autonomy_level") || "L1",
+    has_veto_authority: get("has_veto_authority") === "true",
+    model_tier: get("model_tier") || "tier_2_balanced",
+    daily_budget_cap_usd: Number(get("daily_budget_cap_usd") || 1)
+  };
+}
+
+function getTickets() {
+  if (!fs.existsSync(TICKETS_DIR)) return [];
+  return fs
+    .readdirSync(TICKETS_DIR)
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => JSON.parse(fs.readFileSync(path.join(TICKETS_DIR, f), "utf8")))
+    .sort((a, b) => (b.updated_at || b.created_at).localeCompare(a.updated_at || a.created_at));
+}
+
+function getChatHistory(deptId) {
+  const file = path.join(CHATS_DIR, `${path.basename(deptId)}.json`);
+  if (!fs.existsSync(file)) return [];
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch { return []; }
+}
+
+function saveChatHistory(deptId, messages) {
+  const file = path.join(CHATS_DIR, `${path.basename(deptId)}.json`);
+  fs.writeFileSync(file, JSON.stringify(messages.slice(-40), null, 2), "utf8");
+}
+
+function getDepartments() {
+  if (!fs.existsSync(DEPTS_DIR)) return [];
+  const tickets = getTickets();
+  return fs
+    .readdirSync(DEPTS_DIR, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => {
+      const dir = path.join(DEPTS_DIR, d.name);
+      const readDoc = (f) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), "utf8") : "");
+      const policyRaw = readDoc("POLICY.yaml");
+      const meta = parsePolicy(policyRaw, d.name);
+      const ui = DEPT_UI[d.name] || { icon: "🏢", viName: meta.enName, shortRole: "", tierVi: "Khác", quickPrompts: [] };
+      const deptTickets = tickets.filter((t) => t.to_dept === d.name);
+      const openCount = deptTickets.filter((t) => ["OPEN", "IN_PROGRESS", "BLOCKED"].includes(t.status)).length;
+      const hitlCount = deptTickets.filter((t) => ["NEEDS_HUMAN_APPROVAL", "VETOED"].includes(t.status)).length;
+      const currentTask = deptTickets.find((t) => t.status !== "DONE")?.title || null;
+
+      return {
+        ...meta,
+        ...ui,
+        defaultModel: DEPT_DEFAULT_MODEL[d.name] || GEMINI_MODEL,
+        openCount,
+        hitlCount,
+        currentTask,
+        chatCount: getChatHistory(d.name).length,
+        docs: {
+          charter: readDoc("CHARTER.md"),
+          sop: readDoc("SOP.md"),
+          policy: policyRaw,
+          knowledge: readDoc("KNOWLEDGE.md"),
+          lessons: readDoc("LESSONS.md")
+        }
+      };
+    })
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function nextTicketId() {
+  const year = new Date().getFullYear();
+  const nums = getTickets()
+    .map((t) => Number((t.ticket_id || "").split("-")[2] || 0))
+    .filter((n) => !Number.isNaN(n));
+  return `TKT-${year}-${String((nums.length ? Math.max(...nums) : 0) + 1).padStart(4, "0")}`;
+}
+
+function createTicketRecord({ title, description = "", from_dept = "ceo", to_dept = "01-exec", priority = "P1", status = "OPEN" }) {
+  const id = nextTicketId();
+  const now = new Date().toISOString();
+  const ticket = {
+    ticket_id: id,
+    title: String(title).slice(0, 140),
+    description: String(description),
+    from_dept,
+    to_dept,
+    priority,
+    status,
+    autonomy_required: "L1",
+    context_refs: [],
+    acceptance_criteria: ["Hoàn thành đúng quy trình SOP của phòng ban"],
+    compliance_gates: ["08-legal"],
+    budget_cap_usd: 1.0,
+    handoff_hops: 0,
+    veto_reason: null,
+    deliverables: [],
+    comments: [],
+    created_at: now,
+    updated_at: now
+  };
+  fs.writeFileSync(path.join(TICKETS_DIR, `${id}.json`), JSON.stringify(ticket, null, 2), "utf8");
+  appendAudit({ action: "ticket_create", ticket_id: id, to: to_dept, title });
+  return ticket;
+}
+
+async function callGemini(systemPrompt, contents) {
+  if (!GEMINI_API_KEY) return null;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents,
+      generationConfig: {
+        temperature: 0.4,
+        maxOutputTokens: 1200
+      }
+    })
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Gemini API ${res.status}: ${errText.slice(0, 200)}`);
+  }
+  const data = await res.json();
+  return data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+}
+
+async function callDeepSeek(modelName, systemPrompt, historyMsgs) {
+  if (!DEEPSEEK_API_KEY) return null;
+  const candidates = modelName === DEEPSEEK_PRO_MODEL
+    ? [DEEPSEEK_PRO_MODEL, "deepseek-reasoner", DEEPSEEK_FLASH_MODEL, "deepseek-chat"]
+    : [DEEPSEEK_FLASH_MODEL, "deepseek-chat"];
+
+  let lastErr = null;
+  for (const m of candidates) {
+    const res = await fetch("https://api.deepseek.com/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${DEEPSEEK_API_KEY}`
+      },
+      body: JSON.stringify({
+        model: m,
+        messages: [
+          { role: "system", content: systemPrompt },
+          ...historyMsgs.map((x) => ({ role: x.role === "user" ? "user" : "assistant", content: x.text }))
+        ],
+        temperature: 0.4,
+        max_tokens: 1400
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const text = data?.choices?.[0]?.message?.content || "";
+      if (text) return { text, modelUsed: m };
+    } else {
+      const errText = await res.text();
+      lastErr = new Error(`DeepSeek (${m}) ${res.status}: ${errText.slice(0, 180)}`);
+      if (res.status !== 404 && res.status !== 400) break;
+    }
+  }
+  if (lastErr) throw lastErr;
+  return null;
+}
+
+async function generateHybridReply({ deptId, requestedModel, systemPrompt, historySlice }) {
+  const chosen = requestedModel && requestedModel !== "auto"
+    ? requestedModel
+    : (DEPT_DEFAULT_MODEL[deptId] || GEMINI_MODEL);
+
+  const geminiContents = historySlice.map((m) => ({
+    role: m.role === "user" ? "user" : "model",
+    parts: [{ text: m.text }]
+  }));
+
+  const preferDeepSeek = chosen.startsWith("deepseek");
+
+  if (preferDeepSeek && DEEPSEEK_API_KEY) {
+    try {
+      const out = await callDeepSeek(chosen, systemPrompt, historySlice);
+      if (out?.text) return { text: out.text, mode: "live_ai", modelUsed: out.modelUsed };
+    } catch (dsErr) {
+      if (GEMINI_API_KEY) {
+        const gText = await callGemini(systemPrompt, geminiContents);
+        if (gText) return { text: gText, mode: "live_ai_failover", modelUsed: GEMINI_MODEL };
+      }
+      throw dsErr;
+    }
+  }
+
+  if (GEMINI_API_KEY) {
+    try {
+      const gText = await callGemini(systemPrompt, geminiContents);
+      if (gText) return { text: gText, mode: "live_ai", modelUsed: GEMINI_MODEL };
+    } catch (gErr) {
+      if (DEEPSEEK_API_KEY) {
+        const out = await callDeepSeek(DEEPSEEK_FLASH_MODEL, systemPrompt, historySlice);
+        if (out?.text) return { text: out.text, mode: "live_ai_failover", modelUsed: out.modelUsed };
+      }
+      throw gErr;
+    }
+  }
+
+  if (DEEPSEEK_API_KEY) {
+    const out = await callDeepSeek(DEEPSEEK_FLASH_MODEL, systemPrompt, historySlice);
+    if (out?.text) return { text: out.text, mode: "live_ai", modelUsed: out.modelUsed };
+  }
+
+  return null;
+}
+
+function buildOfflineReply(dept, userMessage) {
+  const tasks = getTickets().filter((t) => t.to_dept === dept.id && t.status !== "DONE");
+  return [
+    `**[${dept.viName} — Chế độ Offline nội bộ]**`,
+    `Tôi đã ghi nhận yêu cầu của bạn: *"${userMessage}"*.`,
+    ``,
+    `Hiện chưa kết nối được Gemini API, nhưng theo quy trình chuẩn của **${dept.viName}**:`,
+    `- **Vai trò chính:** ${dept.shortRole}`,
+    `- **Đầu việc đang mở tại phòng:** ${tasks.length ? tasks.map((t) => `${t.ticket_id} (${t.title})`).join("; ") : "Chưa có việc tồn đọng"}`,
+    `- **Bước tiếp theo:** Bạn có thể bấm nút **"Tạo việc từ tin nhắn này"** bên dưới để lưu lên Bảng công việc, hoặc copy lệnh \`@${dept.id.replace(/^\d+-/, "")} task ${userMessage}\` dán vào Antigravity để thực thi trực tiếp.`
+  ].join("\n");
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, `http://localhost:${PORT}`);
+    const pathname = url.pathname;
+
+    if (req.method === "GET" && pathname === "/api/state") {
+      const departments = getDepartments();
+      const tickets = getTickets();
+      const allocated = departments.filter((d) => d.enabled).reduce((s, d) => s + d.daily_budget_cap_usd, 0);
+      return sendJson(res, 200, {
+        workspacePath: ROOT,
+        aiConnected: Boolean(GEMINI_API_KEY || DEEPSEEK_API_KEY),
+        providers: {
+          gemini: Boolean(GEMINI_API_KEY),
+          deepseek: Boolean(DEEPSEEK_API_KEY)
+        },
+        aiModel: DEEPSEEK_API_KEY && GEMINI_API_KEY
+          ? `Hybrid (${DEEPSEEK_FLASH_MODEL} + ${GEMINI_MODEL})`
+          : (DEEPSEEK_API_KEY ? DEEPSEEK_FLASH_MODEL : GEMINI_MODEL),
+        company: {
+          name: "Văn phòng AI Công ty của bạn",
+          subtitle: "Solo Founder • Web / App / YouTube & Social",
+          daily_budget_usd: 15.0,
+          allocated_cap_usd: Number(allocated.toFixed(2))
+        },
+        departments,
+        tickets
+      });
+    }
+
+    if (req.method === "GET" && pathname.startsWith("/api/chat/")) {
+      const deptId = path.basename(pathname.replace("/api/chat/", ""));
+      return sendJson(res, 200, { deptId, messages: getChatHistory(deptId) });
+    }
+
+    if (req.method === "POST" && pathname === "/api/chat/clear") {
+      const { deptId } = await readJsonBody(req);
+      saveChatHistory(deptId, []);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (req.method === "POST" && pathname === "/api/chat") {
+      const { deptId, message, model, lang } = await readJsonBody(req);
+      const depts = getDepartments();
+      const dept = depts.find((d) => d.id === deptId);
+      if (!dept) return sendJson(res, 404, { error: "Department not found" });
+      if (!String(message || "").trim()) return sendJson(res, 400, { error: "Empty message" });
+
+      const replyLang = lang === "en" ? "en" : "vi";
+      const history = getChatHistory(deptId);
+      const userMsg = { role: "user", text: String(message).trim(), timestamp: new Date().toISOString() };
+      history.push(userMsg);
+
+      const deptTickets = getTickets().filter((t) => t.to_dept === deptId && t.status !== "DONE").slice(0, 5);
+      const legalExtra = deptId === "08-legal" && fs.existsSync(path.join(ROOT, "protocols", "LEGAL_COMPLIANCE_MATRIX.md"))
+        ? "\n\n[LEGAL COMPLIANCE MATRIX]\n" + fs.readFileSync(path.join(ROOT, "protocols", "LEGAL_COMPLIANCE_MATRIX.md"), "utf8")
+        : "";
+
+      const langInstruction = replyLang === "en"
+        ? "Reply in clear, practical, natural ENGLISH like a helpful Senior colleague. Use concise headings and bullet points."
+        : "Trả lời bằng TIẾNG VIỆT tự nhiên, rõ ràng, thực tế, dễ hiểu như đồng nghiệp Senior. Dùng tiêu đề ngắn và gạch đầu dòng hành động cụ thể.";
+
+      const systemPrompt = [
+        `You are the Senior Head of "${dept.enShortName || dept.enName}" (${dept.id} / ${dept.viName}) inside a 12-department AI Company OS.`,
+        langInstruction,
+        `For high-impact external actions (production deploy, public publishing, spend, legal commitments), explicitly note that Human CEO approval is required.`,
+        `When cross-department collaboration helps, name the exact next department to hand off to.`,
+        `\n[CHARTER]\n${dept.docs.charter}\n\n[SOP]\n${dept.docs.sop}\n\n[KNOWLEDGE & LESSONS]\n${dept.docs.knowledge}\n${dept.docs.lessons}${legalExtra}`,
+        `\n[OPEN TICKETS IN THIS DEPARTMENT]\n${deptTickets.length ? deptTickets.map((t) => `- ${t.ticket_id} [${t.status}]: ${t.title}`).join("\n") : "None."}`
+      ].join("\n");
+
+      let replyText = "";
+      let mode = "live_ai";
+      let modelUsed = "offline";
+      try {
+        const result = await generateHybridReply({
+          deptId,
+          requestedModel: model || "auto",
+          systemPrompt,
+          historySlice: history.slice(-10)
+        });
+        if (result?.text) {
+          replyText = result.text;
+          mode = result.mode;
+          modelUsed = result.modelUsed;
+        } else {
+          mode = "offline";
+          replyText = buildOfflineReply(dept, userMsg.text);
+        }
+      } catch (err) {
+        mode = "offline_fallback";
+        replyText = buildOfflineReply(dept, userMsg.text) + `\n\n*(Ghi chú kỹ thuật: ${err.message})*`;
+      }
+
+      const aiMsg = { role: "assistant", text: replyText, mode, modelUsed, timestamp: new Date().toISOString() };
+      history.push(aiMsg);
+      saveChatHistory(deptId, history);
+      appendAudit({ action: "chat", dept: deptId, mode, modelUsed });
+
+      return sendJson(res, 200, { ok: true, reply: aiMsg, messages: history });
+    }
+
+    if (req.method === "POST" && pathname === "/api/company-goal") {
+      const { goal, lang } = await readJsonBody(req);
+      const goalText = String(goal || "").trim();
+      if (!goalText) return sendJson(res, 400, { error: "Missing goal" });
+      const isEn = lang === "en";
+
+      let plan = null;
+      if (GEMINI_API_KEY || DEEPSEEK_API_KEY) {
+        try {
+          const prompt = isEn
+            ? `You are the Executive Board (01-exec) of a 12-department AI company (01-exec, 02-product, 03-eng, 04-qa-sec, 05-design, 06-mkt, 07-sales, 08-legal, 09-finance, 10-hr-km, 11-data, 12-it-ops).
+The CEO set this goal: "${goalText}".
+Break it into 3 to 5 concrete tasks assigned to the best departments.
+Return ONLY valid JSON (no markdown):
+{"summary":"1-sentence summary","tasks":[{"to_dept":"02-product","priority":"P1","title":"Short task title","description":"1-sentence description"}]}`
+            : `Bạn là Ban Giám đốc (01-exec) của công ty AI 12 phòng ban (01-exec, 02-product, 03-eng, 04-qa-sec, 05-design, 06-mkt, 07-sales, 08-legal, 09-finance, 10-hr-km, 11-data, 12-it-ops).
+Sếp vừa giao mục tiêu: "${goalText}".
+Hãy chia mục tiêu này thành 3 đến 5 đầu việc cụ thể giao cho các phòng ban phù hợp nhất.
+CHỈ TRẢ VỀ JSON THUẦN (không markdown) theo định dạng:
+{"summary":"Tóm tắt 1 câu","tasks":[{"to_dept":"02-product","priority":"P1","title":"Tên việc ngắn gọn tiếng Việt","description":"Mô tả ngắn 1 câu"}]}`;
+          const out = await generateHybridReply({
+            deptId: "01-exec",
+            requestedModel: "auto",
+            systemPrompt: "Return ONLY valid JSON with no extra prose.",
+            historySlice: [{ role: "user", text: prompt }]
+          });
+          const cleaned = (out?.text || "").replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+          plan = JSON.parse(cleaned);
+        } catch {
+          plan = null;
+        }
+      }
+
+      if (!plan || !Array.isArray(plan.tasks) || !plan.tasks.length) {
+        plan = {
+          summary: `Đã phân rã mục tiêu "${goalText}" cho các phòng ban chủ chốt.`,
+          tasks: [
+            { to_dept: "02-product", priority: "P1", title: `Chốt yêu cầu & phạm vi MVP: ${goalText.slice(0, 60)}`, description: "Xác định tính năng lõi và những thứ cần cắt bỏ." },
+            { to_dept: "03-eng", priority: "P1", title: `Lên phương án kỹ thuật cho: ${goalText.slice(0, 60)}`, description: "Chọn công nghệ tối ưu chi phí và dễ bảo trì." },
+            { to_dept: "06-mkt", priority: "P2", title: `Kế hoạch truyền thông / nội dung cho: ${goalText.slice(0, 60)}`, description: "Chuẩn bị kịch bản YouTube/Shorts kéo người dùng." },
+            { to_dept: "08-legal", priority: "P1", title: `Rà soát pháp lý & bản quyền: ${goalText.slice(0, 60)}`, description: "Kiểm tra Luật AI VN, PDPL và bản quyền nội dung." }
+          ]
+        };
+      }
+
+      const created = plan.tasks.map((t) =>
+        createTicketRecord({
+          from_dept: "01-exec",
+          to_dept: DEPT_UI[t.to_dept] ? t.to_dept : "01-exec",
+          priority: ["P0", "P1", "P2", "P3"].includes(t.priority) ? t.priority : "P1",
+          title: t.title,
+          description: t.description || ""
+        })
+      );
+
+      return sendJson(res, 201, { ok: true, summary: plan.summary, created });
+    }
+
+    if (req.method === "POST" && pathname === "/api/departments/toggle") {
+      const { id, enabled } = await readJsonBody(req);
+      const safeId = path.basename(String(id || ""));
+      const policyPath = path.join(DEPTS_DIR, safeId, "POLICY.yaml");
+      if (!fs.existsSync(policyPath)) return sendJson(res, 404, { error: "Không tìm thấy phòng ban" });
+      let raw = fs.readFileSync(policyPath, "utf8");
+      raw = raw.replace(/^enabled:\s*(true|false)/m, `enabled: ${Boolean(enabled)}`);
+      fs.writeFileSync(policyPath, raw, "utf8");
+      appendAudit({ action: "dept_toggle", dept: safeId, enabled: Boolean(enabled) });
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (req.method === "POST" && pathname === "/api/tickets") {
+      const body = await readJsonBody(req);
+      const ticket = createTicketRecord({
+        title: body.title || "Đầu việc mới từ Sếp",
+        description: body.description || "",
+        from_dept: body.from_dept || "ceo",
+        to_dept: body.to_dept || "01-exec",
+        priority: body.priority || "P1",
+        status: body.status || "OPEN"
+      });
+      return sendJson(res, 201, { ok: true, ticket });
+    }
+
+    if (req.method === "POST" && pathname === "/api/tickets/update") {
+      const { ticket_id, status, comment } = await readJsonBody(req);
+      const file = path.join(TICKETS_DIR, `${path.basename(String(ticket_id || ""))}.json`);
+      if (!fs.existsSync(file)) return sendJson(res, 404, { error: "Không tìm thấy phiếu việc" });
+      const ticket = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (status) ticket.status = status;
+      if (comment) {
+        ticket.comments.push({ author: "ceo", timestamp: new Date().toISOString(), message: String(comment) });
+      }
+      ticket.updated_at = new Date().toISOString();
+      fs.writeFileSync(file, JSON.stringify(ticket, null, 2), "utf8");
+      appendAudit({ action: "ticket_update", ticket_id: ticket.ticket_id, status: ticket.status });
+      return sendJson(res, 200, { ok: true, ticket });
+    }
+
+    if (req.method === "POST" && pathname === "/api/learn") {
+      const { dept, title, root_cause, prevention_rule } = await readJsonBody(req);
+      const safeDept = path.basename(String(dept || ""));
+      const lessonsPath = path.join(DEPTS_DIR, safeDept, "LESSONS.md");
+      if (!fs.existsSync(lessonsPath)) return sendJson(res, 404, { error: "Không tìm thấy phòng ban" });
+      const date = new Date().toISOString().slice(0, 10);
+      const entry = `\n### [${date}] ${title || "Bài học mới"}\n- **Root Cause:** ${root_cause || "Rút kinh nghiệm thực tế"}\n- **Prevention Rule:** ${prevention_rule || "Áp dụng cho các lần sau"}\n- **Status:** CANDIDATE_FOR_SOP\n`;
+      fs.appendFileSync(lessonsPath, entry, "utf8");
+      appendAudit({ action: "lesson_logged", dept: safeDept });
+      return sendJson(res, 201, { ok: true });
+    }
+
+    let filePath = path.join(PUBLIC_DIR, pathname === "/" ? "index.html" : pathname);
+    if (!filePath.startsWith(PUBLIC_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      filePath = path.join(PUBLIC_DIR, "index.html");
+    }
+    const ext = path.extname(filePath);
+    res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream" });
+    fs.createReadStream(filePath).pipe(res);
+  } catch (err) {
+    sendJson(res, 500, { error: err.message || "Lỗi máy chủ nội bộ" });
+  }
+});
+
+server.listen(PORT, "127.0.0.1", () => {
+  const activeProviders = [DEEPSEEK_API_KEY ? "DeepSeek" : null, GEMINI_API_KEY ? "Gemini" : null].filter(Boolean).join(" + ") || "Offline";
+  console.log(`[D:\\AICompany] Virtual Office running at http://localhost:${PORT} (AI: ${activeProviders})`);
+});
