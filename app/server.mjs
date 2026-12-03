@@ -343,6 +343,19 @@ function getReports(limit = 40) {
     .slice(0, limit);
 }
 
+function getGlobalConstitution() {
+  const p = path.join(ROOT, "GEMINI.md");
+  return fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "";
+}
+
+function getDeptSkillsAndPlugins(deptId) {
+  const p = path.join(ROOT, "protocols", "SKILLS_AND_PLUGINS_MATRIX.md");
+  if (!fs.existsSync(p)) return "";
+  const lines = fs.readFileSync(p, "utf8").split(/\r?\n/);
+  const row = lines.find((l) => l.includes(`\`${deptId}\``));
+  return row ? `\n\n[ASSIGNED SKILLS & PLUGINS FOR ${deptId}]\n${row}` : "";
+}
+
 function getLinkedConversations() {
   if (!fs.existsSync(LINKED_CONVERS_FILE)) return [];
   try { return JSON.parse(fs.readFileSync(LINKED_CONVERS_FILE, "utf8")); }
@@ -739,12 +752,14 @@ const server = http.createServer(async (req, res) => {
         : "Trả lời bằng TIẾNG VIỆT tự nhiên, rõ ràng, thực tế, dễ hiểu như đồng nghiệp Senior. Dùng tiêu đề ngắn và gạch đầu dòng hành động cụ thể.";
 
       const linkedExtra = formatLinkedForDept(deptId);
+      const constitution = getGlobalConstitution().slice(0, 1200);
+      const skillPluginRow = getDeptSkillsAndPlugins(deptId);
       const systemPrompt = [
         `You are the Senior Head of "${dept.enShortName || dept.enName}" (${dept.id} / ${dept.viName}) inside a 13-department AI Company OS.`,
         langInstruction,
+        `Strictly obey [GLOBAL CONSTITUTION (GEMINI.md)] and leverage your [ASSIGNED SKILLS & PLUGINS].`,
         `For high-impact external actions (production deploy, public publishing, spend, legal commitments), explicitly note that Human CEO approval is required.`,
-        `When cross-department collaboration helps, name the exact next department to hand off to.`,
-        `\n[CHARTER]\n${dept.docs.charter}\n\n[SOP]\n${dept.docs.sop}\n\n[KNOWLEDGE & LESSONS]\n${dept.docs.knowledge}\n${dept.docs.lessons}${legalExtra}${mediaQaExtra}${linkedExtra}`,
+        `\n[GLOBAL CONSTITUTION (GEMINI.md)]\n${constitution}\n\n[CHARTER]\n${dept.docs.charter}\n\n[SOP]\n${dept.docs.sop}\n\n[KNOWLEDGE & LESSONS]\n${dept.docs.knowledge}\n${dept.docs.lessons}${skillPluginRow}${legalExtra}${mediaQaExtra}${linkedExtra}`,
         `\n[OPEN TICKETS IN THIS DEPARTMENT]\n${deptTickets.length ? deptTickets.map((t) => `- ${t.ticket_id} [${t.status}]: ${t.title}`).join("\n") : "None."}`
       ].join("\n");
 
