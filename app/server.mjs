@@ -298,6 +298,16 @@ function appendAudit(entry) {
   fs.appendFileSync(AUDIT_LOG, JSON.stringify({ timestamp: new Date().toISOString(), ...entry }) + "\n", "utf8");
 }
 
+function requiresHumanCeoApproval(ticket) {
+  const text = `${ticket.title || ""} ${ticket.description || ""}`.toLowerCase();
+  const highRiskKeywords = /(deploy|production|publish|đăng bài|đăng video|chi tiền|budget|hợp đồng|pháp lý|privacy|pdpl|134\/2025|auto-dm|gửi hàng loạt|veto)/i;
+  if (ticket.priority === "P0") return true;
+  if (ticket.autonomy_required === "L3" || ticket.autonomy_required === "L4") return true;
+  if (ticket.status === "VETOED") return true;
+  if (highRiskKeywords.test(text)) return true;
+  return false;
+}
+
 function getReports(limit = 30) {
   if (!fs.existsSync(REPORTS_DIR)) return [];
   return fs
@@ -999,18 +1009,60 @@ CHỈ TRẢ VỀ JSON THUẦN (không markdown) theo định dạng:
       ].join("\n");
 
       fs.writeFileSync(path.join(REPORTS_DIR, filename), header, "utf8");
-      ticket.status = "NEEDS_HUMAN_APPROVAL";
+      const needsCeo = requiresHumanCeoApproval(ticket);
       ticket.deliverables = Array.from(new Set([...(ticket.deliverables || []), `projects/reports/${filename}`]));
-      ticket.comments.push({
-        author: dept.id,
-        timestamp: new Date().toISOString(),
-        message: `Submitted report projects/reports/${filename} for CEO approval.`
-      });
+
+      if (needsCeo) {
+        ticket.status = "NEEDS_HUMAN_APPROVAL";
+        ticket.comments.push({
+          author: dept.id,
+          timestamp: new Date().toISOString(),
+          message: `Submitted major deliverable projects/reports/${filename} — escalated for Human CEO approval.`
+        });
+        appendAudit({ action: "report_escalated_ceo", dept: dept.id, ticket_id: ticket.ticket_id, modelUsed });
+      } else {
+        ticket.status = "DONE";
+        ticket.comments.push({
+          author: "01-exec",
+          timestamp: new Date().toISOString(),
+          message: `Auto-approved by Executive Board (routine internal deliverable): projects/reports/${filename}`
+        });
+        appendAudit({ action: "exec_auto_approved", dept: "01-exec", ticket_id: ticket.ticket_id, modelUsed });
+      }
+
       ticket.updated_at = new Date().toISOString();
       fs.writeFileSync(file, JSON.stringify(ticket, null, 2), "utf8");
-      appendAudit({ action: "report_submitted", dept: dept.id, ticket_id: ticket.ticket_id, modelUsed });
 
-      return sendJson(res, 200, { ok: true, ticket, report: { filename, relPath: `projects/reports/${filename}`, content: header } });
+      return sendJson(res, 200, {
+        ok: true,
+        approvedBy: needsCeo ? "NEEDS_CEO" : "01-exec",
+        ticket,
+        report: { filename, relPath: `projects/reports/${filename}`, content: header }
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/exec/auto-triage") {
+      const tickets = getTickets();
+      let autoApproved = 0;
+      let keptForCeo = 0;
+      for (const tk of tickets) {
+        if (tk.status !== "NEEDS_HUMAN_APPROVAL") continue;
+        if (!requiresHumanCeoApproval(tk)) {
+          tk.status = "DONE";
+          tk.comments.push({
+            author: "01-exec",
+            timestamp: new Date().toISOString(),
+            message: "Auto-approved by Executive Board during CEO Inbox triage (minor/internal item)."
+          });
+          tk.updated_at = new Date().toISOString();
+          fs.writeFileSync(path.join(TICKETS_DIR, `${tk.ticket_id}.json`), JSON.stringify(tk, null, 2), "utf8");
+          autoApproved++;
+        } else {
+          keptForCeo++;
+        }
+      }
+      appendAudit({ action: "exec_triage", dept: "01-exec", status: `approved:${autoApproved},ceo:${keptForCeo}` });
+      return sendJson(res, 200, { ok: true, autoApproved, keptForCeo });
     }
 
     if (req.method === "POST" && pathname === "/api/reports/executive-digest") {

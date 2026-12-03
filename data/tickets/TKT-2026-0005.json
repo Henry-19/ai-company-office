@@ -5,7 +5,7 @@
   "from_dept": "01-exec",
   "to_dept": "06-mkt",
   "priority": "P1",
-  "status": "NEEDS_HUMAN_APPROVAL",
+  "status": "DONE",
   "autonomy_required": "L1",
   "context_refs": [],
   "acceptance_criteria": [
@@ -28,5 +28,5 @@
     }
   ],
   "created_at": "2026-12-03T04:06:37.123Z",
-  "updated_at": "2026-12-03T04:15:35.695Z"
+  "updated_at": "2026-12-03T04:17:46.616Z"
 }

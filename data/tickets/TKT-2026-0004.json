@@ -5,7 +5,7 @@
   "from_dept": "ceo",
   "to_dept": "13-media-qa-growth",
   "priority": "P0",
-  "status": "IN_PROGRESS",
+  "status": "DONE",
   "autonomy_required": "L4",
   "context_refs": [
     "projects/youtube-social/1000FL_14DAY_SPRINT.md",
@@ -17,12 +17,14 @@
     "Daily 24h post-publish metrics logged and diagnosed using 3-Lever Funnel",
     "Reach >= 1,000 net new followers within 14 days"
   ],
-  "compliance_gates": ["08-legal"],
+  "compliance_gates": [
+    "08-legal"
+  ],
   "budget_cap_usd": 1.25,
   "handoff_hops": 0,
   "veto_reason": null,
   "deliverables": [],
   "comments": [],
   "created_at": "2026-12-03T03:35:00.000Z",
-  "updated_at": "2026-12-03T03:35:00.000Z"
+  "updated_at": "2026-12-03T04:17:52.230Z"
 }

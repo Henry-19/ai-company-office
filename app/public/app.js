@@ -24,6 +24,8 @@ const I18N = {
     executingReport: "⏳ Phòng đang làm báo cáo...",
     noReportsYet: "Chưa có báo cáo nào được nộp. Hãy bấm '🚀 Thực thi & Nộp báo cáo' ở bất kỳ đầu việc nào!",
     selectReportHint: "Chọn một báo cáo bên trái để đọc nội dung chi tiết.",
+    btnAskReport: "💬 Hỏi thêm phòng báo cáo",
+    btnExecTriage: "🧭 Giám đốc tự lọc & duyệt việc nhỏ",
     mapTitle: "🗺️ Bản đồ Văn phòng 2D (Bấm nhân vật vào phòng • Đường kẻ = đang tương tác)",
     tabInteractions: "🔗 Tương tác",
     tabAudit: "⚡ Hoạt động",
@@ -129,6 +131,8 @@ const I18N = {
     executingReport: "⏳ Executing & writing report...",
     noReportsYet: "No reports submitted yet. Click '🚀 Execute & Submit Report' on any open ticket!",
     selectReportHint: "Select a report on the left to read its full contents.",
+    btnAskReport: "💬 Ask Author Department",
+    btnExecTriage: "🧭 Let Executive Auto-Approve Minor Items",
     mapTitle: "🗺️ Interactive 2D Office Floor (Click avatar to enter room • Dashed lines = live handoffs)",
     tabInteractions: "🔗 Interactions",
     tabAudit: "⚡ Activity",
@@ -244,6 +248,8 @@ function applyStaticLabels() {
   document.getElementById("reports-title").textContent = t("reportsTitle");
   document.getElementById("reports-desc").textContent = t("reportsDesc");
   document.getElementById("btn-exec-digest").textContent = t("btnExecDigest");
+  document.getElementById("btn-ask-report").textContent = t("btnAskReport");
+  document.getElementById("btn-exec-triage").textContent = t("btnExecTriage");
   document.getElementById("map-title").textContent = t("mapTitle");
   document.getElementById("tab-interactions").textContent = t("tabInteractions");
   document.getElementById("tab-audit").textContent = t("tabAudit");
@@ -928,7 +934,35 @@ function renderReportsVault() {
   titleEl.textContent = active.title;
   pathEl.textContent = `D:\\AICompany\\${active.relPath.replace(/\//g, "\\")}`;
   bodyEl.innerHTML = renderMarkdown(active.content);
+
+  const askBtn = document.getElementById("btn-ask-report");
+  if (askBtn) {
+    askBtn.onclick = () => {
+      const m = (active.author || "").match(/\(([0-9]{2}-[a-z-]+)\)/);
+      const targetDept = m ? m[1] : "01-exec";
+      SELECTED_DEPT = targetDept;
+      switchView("chat");
+      renderChatRail();
+      renderChatHeaderAndTasks();
+      const ci = document.getElementById("chat-input");
+      ci.value = LANG === "en"
+        ? `Regarding report "${active.title}" (${active.ticketId || active.filename}), please explain in detail: `
+        : `Về báo cáo "${active.title}" (${active.ticketId || active.filename}), hãy giải thích chi tiết giúp tôi phần: `;
+      ci.focus();
+    };
+  }
 }
+
+document.getElementById("btn-exec-triage").onclick = async () => {
+  const res = await fetch("/api/exec/auto-triage", { method: "POST" });
+  const data = await res.json();
+  showToast(
+    LANG === "en"
+      ? `Executive approved ${data.autoApproved} minor items (${data.keptForCeo} major kept for CEO)`
+      : `Giám đốc đã duyệt ${data.autoApproved} việc nhỏ (giữ lại ${data.keptForCeo} việc lớn cho Sếp)`
+  );
+  fetchState();
+};
 
 async function executeTicketAndReport(ticket_id, btnEl) {
   if (btnEl) { btnEl.disabled = true; btnEl.textContent = t("executingReport"); }

@@ -215,9 +215,12 @@
       <div class="reports-layout">
         <div id="reports-list" class="reports-list"></div>
         <div class="report-reader-card">
-          <div id="report-reader-head" class="canvas-head">
-            <strong id="report-reader-title">Chọn 1 báo cáo bên trái để đọc</strong>
-            <span id="report-reader-path" class="chip-mono">D:\AICompany\projects\reports\</span>
+          <div id="report-reader-head" class="canvas-head" style="flex-wrap:wrap;gap:8px;">
+            <div>
+              <strong id="report-reader-title">Chọn 1 báo cáo bên trái để đọc</strong>
+              <div style="margin-top:3px;"><span id="report-reader-path" class="chip-mono">D:\AICompany\projects\reports\</span></div>
+            </div>
+            <button class="btn-outline" id="btn-ask-report">💬 Hỏi thêm về báo cáo này</button>
           </div>
           <div id="report-reader-body" class="msg-bubble" style="border:none;box-shadow:none;padding:4px 0;background:transparent;"></div>
         </div>
@@ -228,9 +231,12 @@
   <!-- VIEW 5: CEO APPROVAL INBOX -->
   <section id="view-inbox" class="view">
     <div class="container">
-      <div class="inbox-header">
-        <h2 id="inbox-title"></h2>
-        <p id="inbox-desc" class="muted"></p>
+      <div class="inbox-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h2 id="inbox-title"></h2>
+          <p id="inbox-desc" class="muted"></p>
+        </div>
+        <button class="btn-outline" id="btn-exec-triage">🧭 Giám đốc tự lọc & duyệt việc nhỏ</button>
       </div>
       <div id="inbox-list" class="inbox-list"></div>
 
