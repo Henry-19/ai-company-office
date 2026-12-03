@@ -5,7 +5,7 @@
   "from_dept": "01-exec",
   "to_dept": "06-mkt",
   "priority": "P1",
-  "status": "OPEN",
+  "status": "NEEDS_HUMAN_APPROVAL",
   "autonomy_required": "L1",
   "context_refs": [],
   "acceptance_criteria": [
@@ -17,8 +17,16 @@
   "budget_cap_usd": 1,
   "handoff_hops": 0,
   "veto_reason": null,
-  "deliverables": [],
-  "comments": [],
+  "deliverables": [
+    "projects/reports/TKT-2026-0005_06-mkt.md"
+  ],
+  "comments": [
+    {
+      "author": "06-mkt",
+      "timestamp": "2026-12-03T04:15:35.695Z",
+      "message": "Submitted report projects/reports/TKT-2026-0005_06-mkt.md for CEO approval."
+    }
+  ],
   "created_at": "2026-12-03T04:06:37.123Z",
-  "updated_at": "2026-12-03T04:06:37.123Z"
+  "updated_at": "2026-12-03T04:15:35.695Z"
 }

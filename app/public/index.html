@@ -23,6 +23,10 @@
       <button class="nav-btn active" data-view="floor" id="nav-floor"></button>
       <button class="nav-btn" data-view="chat" id="nav-chat"></button>
       <button class="nav-btn" data-view="meeting" id="nav-meeting"></button>
+      <button class="nav-btn" data-view="reports" id="nav-reports">
+        <span id="nav-reports-text"></span>
+        <span id="reports-badge" class="count-badge hidden" style="background:var(--primary);">0</span>
+      </button>
       <button class="nav-btn" data-view="inbox" id="nav-inbox">
         <span id="nav-inbox-text"></span>
         <span id="inbox-badge" class="count-badge hidden">0</span>
@@ -198,7 +202,30 @@
     </div>
   </section>
 
-  <!-- VIEW 4: CEO APPROVAL INBOX -->
+  <!-- VIEW 4: REPORTS & DELIVERABLES VAULT -->
+  <section id="view-reports" class="view">
+    <div class="container">
+      <div class="inbox-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h2 id="reports-title">📁 Kho Báo cáo & Kế hoạch của Công ty</h2>
+          <p id="reports-desc" class="muted"></p>
+        </div>
+        <button class="btn-primary" id="btn-exec-digest">📑 Ban Giám đốc tổng hợp báo cáo</button>
+      </div>
+      <div class="reports-layout">
+        <div id="reports-list" class="reports-list"></div>
+        <div class="report-reader-card">
+          <div id="report-reader-head" class="canvas-head">
+            <strong id="report-reader-title">Chọn 1 báo cáo bên trái để đọc</strong>
+            <span id="report-reader-path" class="chip-mono">D:\AICompany\projects\reports\</span>
+          </div>
+          <div id="report-reader-body" class="msg-bubble" style="border:none;box-shadow:none;padding:4px 0;background:transparent;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 5: CEO APPROVAL INBOX -->
   <section id="view-inbox" class="view">
     <div class="container">
       <div class="inbox-header">

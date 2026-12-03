@@ -14,7 +14,16 @@ const I18N = {
     navFloor: "🏢 Sảnh văn phòng",
     navChat: "💬 Trò chuyện phòng ban",
     navMeeting: "🗣️ Phòng họp",
+    navReports: "📁 Báo cáo",
     navInbox: "✅ Cần bạn duyệt",
+    reportsTitle: "📁 Kho Báo cáo & Kế hoạch (D:\\AICompany\\projects\\reports\\)",
+    reportsDesc: "Tất cả kế hoạch, tài liệu do các phòng ban thực thi và báo cáo tổng hợp của Ban Giám đốc đều lưu tại đây để Sếp đọc và duyệt.",
+    btnExecDigest: "📑 Ban Giám đốc tổng hợp báo cáo",
+    execDigestRunning: "⏳ Ban Giám đốc đang tổng hợp...",
+    btnExecuteReport: "🚀 Thực thi & Nộp báo cáo",
+    executingReport: "⏳ Phòng đang làm báo cáo...",
+    noReportsYet: "Chưa có báo cáo nào được nộp. Hãy bấm '🚀 Thực thi & Nộp báo cáo' ở bất kỳ đầu việc nào!",
+    selectReportHint: "Chọn một báo cáo bên trái để đọc nội dung chi tiết.",
     mapTitle: "🗺️ Bản đồ Văn phòng 2D (Bấm nhân vật vào phòng • Đường kẻ = đang tương tác)",
     tabInteractions: "🔗 Tương tác",
     tabAudit: "⚡ Hoạt động",
@@ -110,7 +119,16 @@ const I18N = {
     navFloor: "🏢 Office Floor",
     navChat: "💬 Department Chat",
     navMeeting: "🗣️ Meeting Room",
+    navReports: "📁 Reports",
     navInbox: "✅ Needs Approval",
+    reportsTitle: "📁 Company Reports & Deliverables (D:\\AICompany\\projects\\reports\\)",
+    reportsDesc: "All plans and deliverables produced by departments—plus Executive Board roll-up reports—are saved here for CEO review.",
+    btnExecDigest: "📑 Executive Board Roll-Up Report",
+    execDigestRunning: "⏳ Executive Board compiling report...",
+    btnExecuteReport: "🚀 Execute & Submit Report",
+    executingReport: "⏳ Executing & writing report...",
+    noReportsYet: "No reports submitted yet. Click '🚀 Execute & Submit Report' on any open ticket!",
+    selectReportHint: "Select a report on the left to read its full contents.",
     mapTitle: "🗺️ Interactive 2D Office Floor (Click avatar to enter room • Dashed lines = live handoffs)",
     tabInteractions: "🔗 Interactions",
     tabAudit: "⚡ Activity",
@@ -221,7 +239,11 @@ function applyStaticLabels() {
   document.getElementById("nav-floor").textContent = t("navFloor");
   document.getElementById("nav-chat").textContent = t("navChat");
   document.getElementById("nav-meeting").textContent = t("navMeeting");
+  document.getElementById("nav-reports-text").textContent = t("navReports");
   document.getElementById("nav-inbox-text").textContent = t("navInbox");
+  document.getElementById("reports-title").textContent = t("reportsTitle");
+  document.getElementById("reports-desc").textContent = t("reportsDesc");
+  document.getElementById("btn-exec-digest").textContent = t("btnExecDigest");
   document.getElementById("map-title").textContent = t("mapTitle");
   document.getElementById("tab-interactions").textContent = t("tabInteractions");
   document.getElementById("tab-audit").textContent = t("tabAudit");
@@ -367,11 +389,17 @@ function renderAll() {
   badge.textContent = String(hitlTasks);
   badge.classList.toggle("hidden", hitlTasks === 0);
 
+  const repCount = (STATE.reports || []).length;
+  const repBadge = document.getElementById("reports-badge");
+  repBadge.textContent = String(repCount);
+  repBadge.classList.toggle("hidden", repCount === 0);
+
   renderFloor();
   renderInteractionsFeed();
   renderLiveFeed();
   renderMeetingPicker();
   renderMeetingHistory();
+  renderReportsVault();
   if (OFFICE_MAP) {
     OFFICE_MAP.setThemeAndLang(THEME === "dark", LANG);
     OFFICE_MAP.syncDepartments(STATE.departments);
@@ -652,7 +680,7 @@ function renderChatHeaderAndTasks() {
       </div>
       <div class="task-title">${escapeHtml(tk.title)}</div>
       <div class="task-btns">
-        ${tk.status === "OPEN" ? `<button class="mini-btn" data-status-id="${tk.ticket_id}" data-next="IN_PROGRESS">▶ Start</button>` : ""}
+        ${tk.status !== "DONE" ? `<button class="mini-btn" style="border-color:var(--primary);color:var(--primary);font-weight:600;" data-exec="${tk.ticket_id}">${t("btnExecuteReport")}</button>` : ""}
         ${tk.status !== "DONE" ? `<button class="mini-btn" data-status-id="${tk.ticket_id}" data-next="DONE">${t("btnMarkDone")}</button>` : ""}
         <button class="mini-btn" data-handoff="${escapeHtml(tk.title)}">${t("btnHandoff")}</button>
         <button class="mini-btn" data-copy="${escapeHtml(tk.title)}">${t("btnCopyAgy")}</button>
@@ -660,6 +688,7 @@ function renderChatHeaderAndTasks() {
     `;
     list.appendChild(card);
   }
+  list.querySelectorAll("[data-exec]").forEach((b) => (b.onclick = () => executeTicketAndReport(b.dataset.exec, b)));
   list.querySelectorAll("[data-status-id]").forEach((b) => (b.onclick = () => updateTicketStatus(b.dataset.statusId, b.dataset.next)));
   list.querySelectorAll("[data-handoff]").forEach((b) => (b.onclick = () => openHandoffModal(b.dataset.handoff, "")));
   list.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copyAntigravityPrompt(dept.id, b.dataset.copy)));
@@ -840,17 +869,109 @@ function buildInboxCard(tk, targetName, isUrgent) {
       </div>
       <div style="font-size:14px;font-weight:600;">${escapeHtml(tk.title)}</div>
     </div>
-    <div style="display:flex;gap:8px;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      ${tk.status !== "DONE" ? `<button class="btn-outline" data-exec-inbox="${tk.ticket_id}">${t("btnExecuteReport")}</button>` : ""}
       ${tk.status !== "DONE" ? `<button class="btn-approve">${t("btnApprove")}</button>` : ""}
       ${tk.status !== "VETOED" && tk.status !== "DONE" ? `<button class="btn-reject">${t("btnReject")}</button>` : ""}
     </div>
   `;
+  const btnExec = div.querySelector("[data-exec-inbox]");
+  if (btnExec) btnExec.onclick = () => executeTicketAndReport(tk.ticket_id, btnExec);
   const btnApp = div.querySelector(".btn-approve");
   if (btnApp) btnApp.onclick = () => updateTicketStatus(tk.ticket_id, "DONE");
   const btnRej = div.querySelector(".btn-reject");
   if (btnRej) btnRej.onclick = () => updateTicketStatus(tk.ticket_id, "VETOED");
   return div;
 }
+
+let SELECTED_REPORT = null;
+
+function renderReportsVault() {
+  const listEl = document.getElementById("reports-list");
+  const titleEl = document.getElementById("report-reader-title");
+  const pathEl = document.getElementById("report-reader-path");
+  const bodyEl = document.getElementById("report-reader-body");
+  if (!listEl) return;
+
+  const reports = STATE.reports || [];
+  listEl.innerHTML = "";
+  if (!reports.length) {
+    listEl.innerHTML = `<div class="report-item">${t("noReportsYet")}</div>`;
+    titleEl.textContent = t("selectReportHint");
+    bodyEl.innerHTML = "";
+    return;
+  }
+
+  if (!SELECTED_REPORT || !reports.some((r) => r.filename === SELECTED_REPORT)) {
+    SELECTED_REPORT = reports[0].filename;
+  }
+
+  for (const r of reports) {
+    const btn = document.createElement("button");
+    btn.className = `report-item ${r.filename === SELECTED_REPORT ? "active" : ""}`;
+    btn.innerHTML = `
+      <div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:4px;">
+        <span class="chip-mono">${escapeHtml(r.ticketId || "EXEC")}</span>
+        <span class="muted">${(r.updated_at || "").slice(0, 16).replace("T", " ")}</span>
+      </div>
+      <div style="font-weight:700;font-size:13px;margin-bottom:3px;">${escapeHtml(r.title)}</div>
+      <div class="muted">${escapeHtml(r.author)}</div>
+    `;
+    btn.onclick = () => {
+      SELECTED_REPORT = r.filename;
+      renderReportsVault();
+    };
+    listEl.appendChild(btn);
+  }
+
+  const active = reports.find((r) => r.filename === SELECTED_REPORT) || reports[0];
+  titleEl.textContent = active.title;
+  pathEl.textContent = `D:\\AICompany\\${active.relPath.replace(/\//g, "\\")}`;
+  bodyEl.innerHTML = renderMarkdown(active.content);
+}
+
+async function executeTicketAndReport(ticket_id, btnEl) {
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = t("executingReport"); }
+  showToast(t("executingReport"));
+  try {
+    const res = await fetch("/api/tickets/execute", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ticket_id, lang: LANG })
+    });
+    const data = await res.json();
+    if (data.report?.filename) {
+      SELECTED_REPORT = data.report.filename;
+      showToast(`📁 Report ready: ${data.report.filename}`);
+      await fetchState();
+      switchView("reports");
+    }
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = t("btnExecuteReport"); }
+  }
+}
+
+document.getElementById("btn-exec-digest").onclick = async () => {
+  const btn = document.getElementById("btn-exec-digest");
+  btn.disabled = true;
+  btn.textContent = t("execDigestRunning");
+  try {
+    const res = await fetch("/api/reports/executive-digest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lang: LANG })
+    });
+    const data = await res.json();
+    if (data.filename) {
+      SELECTED_REPORT = data.filename;
+      showToast("📑 Executive Report generated!");
+      await fetchState();
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = t("btnExecDigest");
+  }
+};
 
 async function createQuickTask(to_dept, title, from_dept = "ceo", description = "", priority = "P1") {
   await fetch("/api/tickets", {

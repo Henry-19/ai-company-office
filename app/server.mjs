@@ -17,12 +17,14 @@ const DEPTS_DIR = path.join(ROOT, "departments");
 const TICKETS_DIR = path.join(ROOT, "data", "tickets");
 const CHATS_DIR = path.join(ROOT, "data", "chats");
 const MEETINGS_DIR = path.join(ROOT, "data", "meetings");
+const REPORTS_DIR = path.join(ROOT, "projects", "reports");
 const LINKED_CONVERS_FILE = path.join(ROOT, "data", "linked-conversations.json");
 const AUDIT_LOG = path.join(ROOT, "data", "audit.jsonl");
 
 fs.mkdirSync(TICKETS_DIR, { recursive: true });
 fs.mkdirSync(CHATS_DIR, { recursive: true });
 fs.mkdirSync(MEETINGS_DIR, { recursive: true });
+fs.mkdirSync(REPORTS_DIR, { recursive: true });
 
 // Load API keys from D:\AICompany\.env
 function loadEnvVar(name) {
@@ -294,6 +296,32 @@ const MIME = {
 
 function appendAudit(entry) {
   fs.appendFileSync(AUDIT_LOG, JSON.stringify({ timestamp: new Date().toISOString(), ...entry }) + "\n", "utf8");
+}
+
+function getReports(limit = 30) {
+  if (!fs.existsSync(REPORTS_DIR)) return [];
+  return fs
+    .readdirSync(REPORTS_DIR)
+    .filter((f) => f.endsWith(".md"))
+    .map((f) => {
+      const full = path.join(REPORTS_DIR, f);
+      const stat = fs.statSync(full);
+      const content = fs.readFileSync(full, "utf8");
+      const titleMatch = content.match(/^#\s+(.+)$/m);
+      const authorMatch = content.match(/\*\*(?:Department|Phòng báo cáo):\*\*\s*(.+)$/m);
+      const ticketMatch = content.match(/\*\*(?:Ticket|Mã việc):\*\*\s*(.+)$/m);
+      return {
+        filename: f,
+        relPath: `projects/reports/${f}`,
+        title: titleMatch ? titleMatch[1].trim() : f,
+        author: authorMatch ? authorMatch[1].trim() : "01-exec",
+        ticketId: ticketMatch ? ticketMatch[1].trim() : "",
+        updated_at: stat.mtime.toISOString(),
+        content
+      };
+    })
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .slice(0, limit);
 }
 
 function getLinkedConversations() {
@@ -639,13 +667,14 @@ const server = http.createServer(async (req, res) => {
         company: {
           name: "Văn phòng AI Công ty của bạn",
           subtitle: "Solo Founder • Web / App / YouTube & Social",
-          daily_budget_usd: 15.0,
+          daily_budget_usd: 20.0,
           allocated_cap_usd: Number(allocated.toFixed(2))
         },
         departments,
         tickets,
         meetings,
         interactions,
+        reports: getReports(30),
         linkedConversations: getLinkedConversations(),
         audit: getRecentAudit(20)
       });
@@ -916,6 +945,122 @@ CHỈ TRẢ VỀ JSON THUẦN (không markdown) theo định dạng:
         status: body.status || "OPEN"
       });
       return sendJson(res, 201, { ok: true, ticket });
+    }
+
+    if (req.method === "POST" && pathname === "/api/tickets/execute") {
+      const { ticket_id, lang } = await readJsonBody(req);
+      const safeId = path.basename(String(ticket_id || ""));
+      const file = path.join(TICKETS_DIR, `${safeId}.json`);
+      if (!fs.existsSync(file)) return sendJson(res, 404, { error: "Ticket not found" });
+      const ticket = JSON.parse(fs.readFileSync(file, "utf8"));
+      const dept = getDepartments().find((d) => d.id === ticket.to_dept);
+      if (!dept) return sendJson(res, 404, { error: "Owner department not found" });
+      const isEn = lang === "en";
+
+      const linkedCtx = formatLinkedForDept(dept.id);
+      const sys = isEn
+        ? `You are the Senior Head of ${dept.enShortName} (${dept.id}). Execute the assigned ticket thoroughly and produce a clear, actionable Markdown deliverable report for the Human CEO (Executive Summary, Concrete Action Plan / Steps, Timeline & KPIs, Risks & Next Handoff).\n\n[CHARTER]\n${dept.docs.charter.slice(0, 900)}${linkedCtx}`
+        : `Bạn là Trưởng phòng Senior của ${dept.viName} (${dept.id}). Hãy THỰC THI ngay nhiệm vụ được giao và viết một bản BÁO CÁO / KẾ HOẠCH hoàn chỉnh bằng TIẾNG VIỆT (chuẩn Markdown: Tóm tắt mục tiêu, Kế hoạch hành động chi tiết từng bước, Chỉ số đo lường KPI, Rủi ro & Đề xuất bàn giao phòng kế tiếp) để trình Sếp duyệt.\n\n[HỒ SƠ PHÒNG BAN]\n${dept.docs.charter.slice(0, 900)}${linkedCtx}`;
+
+      let bodyText = "";
+      let modelUsed = "offline";
+      try {
+        const out = await generateHybridReply({
+          deptId: dept.id,
+          requestedModel: "auto",
+          systemPrompt: sys,
+          historySlice: [{
+            role: "user",
+            text: `Ticket ${ticket.ticket_id} (${ticket.priority}): ${ticket.title}\nDescription: ${ticket.description || "Execute per SOP"}\nAcceptance Criteria: ${(ticket.acceptance_criteria || []).join("; ")}`
+          }]
+        });
+        if (out?.text) { bodyText = out.text.trim(); modelUsed = out.modelUsed; }
+      } catch {
+        bodyText = "";
+      }
+      if (!bodyText) {
+        bodyText = isEn
+          ? `## Deliverable Draft\nExecuted **${ticket.title}** according to ${dept.enShortName} SOP. Ready for CEO review.`
+          : `## Bản kế hoạch đề xuất\nĐã lập khung triển khai cho **${ticket.title}** theo quy trình của ${dept.viName}. Mời Sếp xem và duyệt.`;
+      }
+
+      const filename = `${ticket.ticket_id}_${dept.id}.md`;
+      const header = [
+        `# ${ticket.title}`,
+        ``,
+        `- **${isEn ? "Ticket" : "Mã việc"}:** ${ticket.ticket_id}`,
+        `- **${isEn ? "Department" : "Phòng báo cáo"}:** ${dept.icon} ${isEn ? dept.enShortName : dept.viName} (${dept.id})`,
+        `- **Model:** \`${modelUsed}\``,
+        `- **Created:** ${new Date().toISOString().slice(0, 19).replace("T", " ")}`,
+        ``,
+        `---`,
+        ``,
+        bodyText
+      ].join("\n");
+
+      fs.writeFileSync(path.join(REPORTS_DIR, filename), header, "utf8");
+      ticket.status = "NEEDS_HUMAN_APPROVAL";
+      ticket.deliverables = Array.from(new Set([...(ticket.deliverables || []), `projects/reports/${filename}`]));
+      ticket.comments.push({
+        author: dept.id,
+        timestamp: new Date().toISOString(),
+        message: `Submitted report projects/reports/${filename} for CEO approval.`
+      });
+      ticket.updated_at = new Date().toISOString();
+      fs.writeFileSync(file, JSON.stringify(ticket, null, 2), "utf8");
+      appendAudit({ action: "report_submitted", dept: dept.id, ticket_id: ticket.ticket_id, modelUsed });
+
+      return sendJson(res, 200, { ok: true, ticket, report: { filename, relPath: `projects/reports/${filename}`, content: header } });
+    }
+
+    if (req.method === "POST" && pathname === "/api/reports/executive-digest") {
+      const { lang } = await readJsonBody(req);
+      const isEn = lang === "en";
+      const reports = getReports(10);
+      const tickets = getTickets();
+      const digestInput = reports.length
+        ? reports.slice(0, 6).map((r) => `### ${r.title} (${r.author})\n${r.content.slice(0, 700)}`).join("\n\n")
+        : tickets.slice(0, 6).map((t) => `- ${t.ticket_id} [${t.status}] -> ${t.to_dept}: ${t.title}`).join("\n");
+
+      const sys = isEn
+        ? "You are the Executive Board (01-exec) reporting directly to the Human CEO. Synthesize all department reports into a crisp 1-page Executive Report (BLUF Summary, Top Deliverables Ready for Approval, Blockers/Risks, Recommended Next 3 Actions) in ENGLISH."
+        : "Bạn là Ban Giám đốc (01-exec) báo cáo trực tiếp cho Sếp (CEO). Hãy tổng hợp toàn bộ báo cáo của các phòng ban thành 1 bản BÁO CÁO TỔNG HỢP 1 trang bằng TIẾNG VIỆT (Tóm tắt nhanh, Các kế hoạch đã nộp chờ Sếp duyệt, Rủi ro/Cảnh báo, 3 hành động ưu tiên tiếp theo).";
+
+      let content = "";
+      let modelUsed = "offline";
+      try {
+        const out = await generateHybridReply({
+          deptId: "01-exec",
+          requestedModel: "auto",
+          systemPrompt: sys,
+          historySlice: [{ role: "user", text: `Synthesize current company reports:\n\n${digestInput}` }]
+        });
+        if (out?.text) { content = out.text.trim(); modelUsed = out.modelUsed; }
+      } catch {
+        content = "";
+      }
+      if (!content) {
+        content = isEn
+          ? `Executive Digest covering ${reports.length} submitted reports and ${tickets.length} tickets.`
+          : `Báo cáo tổng hợp gồm ${reports.length} tài liệu đã nộp và ${tickets.length} đầu việc toàn công ty.`;
+      }
+
+      const stamp = new Date().toISOString().slice(0, 10);
+      const filename = `EXEC_DIGEST_${stamp}_${Date.now().toString().slice(-4)}.md`;
+      const fullDoc = [
+        `# ${isEn ? "Executive Company Report" : "Báo cáo Tổng hợp của Ban Giám đốc"} (${stamp})`,
+        ``,
+        `- **${isEn ? "Department" : "Phòng báo cáo"}:** 🧭 ${isEn ? "Executive Board" : "Ban Giám đốc"} (01-exec)`,
+        `- **Model:** \`${modelUsed}\``,
+        ``,
+        `---`,
+        ``,
+        content
+      ].join("\n");
+
+      fs.writeFileSync(path.join(REPORTS_DIR, filename), fullDoc, "utf8");
+      appendAudit({ action: "executive_digest", dept: "01-exec", modelUsed });
+      return sendJson(res, 200, { ok: true, filename, content: fullDoc });
     }
 
     if (req.method === "POST" && pathname === "/api/tickets/update") {

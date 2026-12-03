@@ -435,3 +435,19 @@ body {
 }
 .turn-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 
+/* REPORTS VAULT */
+.reports-layout { display: grid; grid-template-columns: 330px 1fr; gap: 16px; }
+@media (max-width: 960px) { .reports-layout { grid-template-columns: 1fr; } }
+.reports-list { display: flex; flex-direction: column; gap: 8px; max-height: 72vh; overflow-y: auto; }
+.report-item {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 11px; padding: 12px; cursor: pointer; text-align: left;
+  color: var(--text); transition: border-color 0.15s;
+}
+.report-item:hover, .report-item.active { border-color: var(--primary); background: var(--primary-soft); }
+.report-reader-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 22px; box-shadow: var(--shadow);
+  max-height: 72vh; overflow-y: auto;
+}
+
