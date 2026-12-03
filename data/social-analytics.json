@@ -1,0 +1,31 @@
+{
+  "sprint_goal": {
+    "target_followers": 1000,
+    "duration_days": 14,
+    "start_date": "2026-12-03",
+    "channel_niche": "Tech & AI Learning (Video study + Video skill)",
+    "current_followers": 0
+  },
+  "posts": [
+    {
+      "id": "POST-001",
+      "date": "2026-12-03",
+      "platform": "TikTok / Shorts / Reels",
+      "video_file": "D:\\Social\\Video study\\2026-12-03\\01_api_vs_webhook_vs_mcp.mp4",
+      "series_episode": "Ep 1/14",
+      "status": "READY_FOR_QA",
+      "metrics_24h": {
+        "views": 0,
+        "hold_3s_pct": 0,
+        "avg_watch_sec": 0,
+        "completion_pct": 0,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "new_followers": 0
+      },
+      "qa_notes": "Log real 24h numbers here after publishing so 13-media-qa-growth can diagnose retention & optimize Ep 2."
+    }
+  ]
+}

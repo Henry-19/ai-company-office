@@ -49,5 +49,6 @@ departments:
   08-legal:   { enabled: true, tier: "governance", autonomy: "L4", daily_cap_usd: 1.00 }
   09-finance: { enabled: true, tier: "governance", autonomy: "L4", daily_cap_usd: 0.75 }
   10-hr-km:   { enabled: true, tier: "governance", autonomy: "L2", daily_cap_usd: 0.75 }
-  11-data:    { enabled: true, tier: "governance", autonomy: "L1", daily_cap_usd: 0.75 }
-  12-it-ops:  { enabled: true, tier: "governance", autonomy: "L3", daily_cap_usd: 1.00 }
+  11-data:            { enabled: true, tier: "governance", autonomy: "L1", daily_cap_usd: 0.75 }
+  12-it-ops:          { enabled: true, tier: "governance", autonomy: "L3", daily_cap_usd: 1.00 }
+  13-media-qa-growth: { enabled: true, tier: "growth",     autonomy: "L4", daily_cap_usd: 1.25 }

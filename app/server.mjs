@@ -50,7 +50,8 @@ const DEPT_DEFAULT_MODEL = {
   "09-finance": DEEPSEEK_FLASH_MODEL,
   "10-hr-km": "gemini-3.5-flash-lite",
   "11-data": DEEPSEEK_FLASH_MODEL,
-  "12-it-ops": DEEPSEEK_FLASH_MODEL
+  "12-it-ops": DEEPSEEK_FLASH_MODEL,
+  "13-media-qa-growth": DEEPSEEK_FLASH_MODEL
 };
 
 const portIdx = process.argv.indexOf("--port");
@@ -248,17 +249,34 @@ const DEPT_UI = {
     icon: "⚙️",
     viName: "Hạ tầng & Vận hành",
     enShortName: "IT Ops & SRE",
-    shortRole: "Deploy, Backup & Ổn định",
-    enShortRole: "Deploy, Backups & Uptime",
+    shortRole: "Deploy, botChatTele & Backup",
+    enShortRole: "Deploy, botChatTele & Uptime",
     quickPrompts: [
       "Hướng dẫn deploy web miễn phí, ổn định lên Cloudflare hoặc Vercel.",
-      "Lập kế hoạch sao lưu dữ liệu tự động cho thư mục dự án.",
+      "Kiểm tra trạng thái botChatTele (Cloudflare Worker & D:\\BotChat).",
       "Checklist an toàn trước khi bấm nút phát hành bản mới."
     ],
     enQuickPrompts: [
       "How do I deploy a web app cleanly on Cloudflare free tier?",
-      "Design an automated backup plan for my project folder.",
+      "Check botChatTele (Cloudflare Worker & D:\\BotChat) architecture.",
       "Give me a zero-downtime pre-release deployment checklist."
+    ]
+  },
+  "13-media-qa-growth": {
+    icon: "🎯",
+    viName: "Kiểm thử Video & Tăng trưởng MXH",
+    enShortName: "Video QA & Growth",
+    shortRole: "Test Video, Phân tích MXH & 1000fl/14d",
+    enShortRole: "Video QA, Social Analytics & 1K/14d",
+    quickPrompts: [
+      "Đọc báo cáo kiểm thử các video hiện có trong D:\\Social và chỉ ra lỗi cần sửa ngay.",
+      "Phân tích lộ trình 1,000 followers trong 14 ngày cho kênh Đạt Tập Code (Video study + skill).",
+      "Mổ xẻ lý do 1 video ít view hoặc ít follow theo phễu 3 giây -> xem hết -> bấm follow."
+    ],
+    enQuickPrompts: [
+      "Review the ffprobe QA report for D:\\Social videos and flag fixes.",
+      "Break down the 1,000 followers in 14 days sprint plan.",
+      "Diagnose why a posted video got low views or low follow conversion."
     ]
   }
 };
@@ -591,6 +609,13 @@ const server = http.createServer(async (req, res) => {
       const legalExtra = deptId === "08-legal" && fs.existsSync(path.join(ROOT, "protocols", "LEGAL_COMPLIANCE_MATRIX.md"))
         ? "\n\n[LEGAL COMPLIANCE MATRIX]\n" + fs.readFileSync(path.join(ROOT, "protocols", "LEGAL_COMPLIANCE_MATRIX.md"), "utf8")
         : "";
+      let mediaQaExtra = "";
+      if (deptId === "13-media-qa-growth") {
+        const qaPath = path.join(ROOT, "data", "video-qa-report.json");
+        const saPath = path.join(ROOT, "data", "social-analytics.json");
+        if (fs.existsSync(qaPath)) mediaQaExtra += "\n\n[LATEST D:\\Social VIDEO QA PROBE REPORT]\n" + fs.readFileSync(qaPath, "utf8").slice(0, 3500);
+        if (fs.existsSync(saPath)) mediaQaExtra += "\n\n[POSTED SOCIAL ANALYTICS]\n" + fs.readFileSync(saPath, "utf8").slice(0, 2500);
+      }
 
       const langInstruction = replyLang === "en"
         ? "Reply in clear, practical, natural ENGLISH like a helpful Senior colleague. Use concise headings and bullet points."
@@ -601,7 +626,7 @@ const server = http.createServer(async (req, res) => {
         langInstruction,
         `For high-impact external actions (production deploy, public publishing, spend, legal commitments), explicitly note that Human CEO approval is required.`,
         `When cross-department collaboration helps, name the exact next department to hand off to.`,
-        `\n[CHARTER]\n${dept.docs.charter}\n\n[SOP]\n${dept.docs.sop}\n\n[KNOWLEDGE & LESSONS]\n${dept.docs.knowledge}\n${dept.docs.lessons}${legalExtra}`,
+        `\n[CHARTER]\n${dept.docs.charter}\n\n[SOP]\n${dept.docs.sop}\n\n[KNOWLEDGE & LESSONS]\n${dept.docs.knowledge}\n${dept.docs.lessons}${legalExtra}${mediaQaExtra}`,
         `\n[OPEN TICKETS IN THIS DEPARTMENT]\n${deptTickets.length ? deptTickets.map((t) => `- ${t.ticket_id} [${t.status}]: ${t.title}`).join("\n") : "None."}`
       ].join("\n");
 

@@ -12,6 +12,9 @@ org_chart:
     - dept: "09-finance"
       scope: "Budget cap breach, unauthorized paid API/cloud spend"
       overrideable_by_agent: false
+    - dept: "13-media-qa-growth"
+      scope: "Broken video specs (wrong aspect ratio/no audio) or retention QA score < 70/100 before publishing"
+      overrideable_by_agent: false
 
   direct_chat_aliases:
     "@exec":    "01-exec"

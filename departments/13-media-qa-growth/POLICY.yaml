@@ -1,0 +1,25 @@
+department_id: "13-media-qa-growth"
+name: "Video QA & Social Growth Lab"
+tier: "growth"
+enabled: true
+autonomy_level: "L4"
+has_veto_authority: true
+model_tier: "tier_2_balanced"
+daily_budget_cap_usd: 1.25
+max_handoff_hops: 3
+max_retry_loops: 3
+allowed_tools:
+  - "ffprobe_video_audit"
+  - "social_link_extractor"
+  - "social_analytics_read_write"
+  - "veto_ticket"
+mapped_skills:
+  - "social-link-knowledge-extractor"
+  - "packaging-thumbnail-designer"
+  - "seo-distribution-optimizer"
+trusted_learning_sources:
+  - "https://support.google.com/youtube/answer/9002587"
+  - "https://www.tiktok.com/creators/creator-portal/"
+human_approval_required_for:
+  - "L3 public posting on TikTok, YouTube, or Facebook"
+  - "Any modification to POLICY.yaml"

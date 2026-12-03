@@ -17,6 +17,7 @@
     "05-design":  { x: 690, y: 110, color: "#ec4899" },
     "06-mkt":     { x: 820, y: 110, color: "#f97316" },
     "07-sales":   { x: 820, y: 210, color: "#eab308" },
+    "13-media-qa-growth": { x: 690, y: 210, color: "#e11d48" },
     "08-legal":   { x: 140, y: 385, color: "#8b5cf6" },
     "09-finance": { x: 270, y: 385, color: "#10b981" },
     "10-hr-km":   { x: 400, y: 385, color: "#06b6d4" },

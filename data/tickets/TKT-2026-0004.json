@@ -1,0 +1,28 @@
+{
+  "ticket_id": "TKT-2026-0004",
+  "title": "1,000 Followers in 14 Days Sprint: Audit D:\\Social Videos & 24h Social Analytics",
+  "description": "Run ffprobe QA on D:\\Social\\Video study and Video skill, enforce >= 80/100 Retention Rubric before posting, and track 24h TikTok/Shorts/Reels metrics in data/social-analytics.json.",
+  "from_dept": "ceo",
+  "to_dept": "13-media-qa-growth",
+  "priority": "P0",
+  "status": "IN_PROGRESS",
+  "autonomy_required": "L4",
+  "context_refs": [
+    "projects/youtube-social/1000FL_14DAY_SPRINT.md",
+    "data/video-qa-report.json",
+    "data/social-analytics.json"
+  ],
+  "acceptance_criteria": [
+    "All D:\\Social videos probed for 9:16 1080x1920, 35-58s duration, and clean audio",
+    "Daily 24h post-publish metrics logged and diagnosed using 3-Lever Funnel",
+    "Reach >= 1,000 net new followers within 14 days"
+  ],
+  "compliance_gates": ["08-legal"],
+  "budget_cap_usd": 1.25,
+  "handoff_hops": 0,
+  "veto_reason": null,
+  "deliverables": [],
+  "comments": [],
+  "created_at": "2026-12-03T03:35:00.000Z",
+  "updated_at": "2026-12-03T03:35:00.000Z"
+}
