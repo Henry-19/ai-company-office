@@ -1247,6 +1247,45 @@ document.getElementById("handoff-form").addEventListener("submit", async (e) => 
   document.getElementById("handoff-modal").classList.add("hidden");
 });
 
+// Draggable Column Resizers (persisted in localStorage, double-click to reset)
+function initResizer(handleId, cssVar, storageKey, defaultPx, minPx, maxPx, invert = false) {
+  const handle = document.getElementById(handleId);
+  if (!handle) return;
+  const saved = Number(localStorage.getItem(storageKey));
+  const initial = saved >= minPx && saved <= maxPx ? saved : defaultPx;
+  document.documentElement.style.setProperty(cssVar, `${initial}px`);
+
+  handle.addEventListener("dblclick", () => {
+    document.documentElement.style.setProperty(cssVar, `${defaultPx}px`);
+    localStorage.setItem(storageKey, String(defaultPx));
+  });
+
+  handle.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    handle.classList.add("dragging");
+    const startX = e.clientX;
+    const startW = parseInt(getComputedStyle(document.documentElement).getPropertyValue(cssVar), 10) || defaultPx;
+
+    const onMove = (ev) => {
+      const delta = invert ? (startX - ev.clientX) : (ev.clientX - startX);
+      const next = Math.max(minPx, Math.min(maxPx, startW + delta));
+      document.documentElement.style.setProperty(cssVar, `${next}px`);
+      localStorage.setItem(storageKey, String(next));
+    };
+    const onUp = () => {
+      handle.classList.remove("dragging");
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  });
+}
+
+initResizer("resize-left", "--col-left", "ai_company_col_left", 220, 150, 360, false);
+initResizer("resize-right", "--col-right", "ai_company_col_right", 290, 210, 460, true);
+initResizer("resize-reports", "--col-reports", "ai_company_col_reports", 310, 200, 500, false);
+
 applyTheme();
 applyStaticLabels();
 fetchState();

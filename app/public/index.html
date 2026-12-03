@@ -108,11 +108,13 @@
 
   <!-- VIEW 2: DEPARTMENT CHAT -->
   <section id="view-chat" class="view">
-    <div class="chat-layout">
-      <aside class="dept-rail">
+    <div class="chat-layout" id="chat-layout">
+      <aside class="dept-rail" id="pane-left">
         <div class="rail-title" id="rail-title"></div>
         <div id="chat-dept-list"></div>
       </aside>
+
+      <div class="resizer" id="resize-left" title="Kéo để chỉnh độ rộng • Nháy đúp để về mặc định"></div>
 
       <div class="chat-main">
         <div class="chat-header">
@@ -143,7 +145,9 @@
         </form>
       </div>
 
-      <aside class="dept-tasks-panel">
+      <div class="resizer" id="resize-right" title="Kéo để chỉnh độ rộng • Nháy đúp để về mặc định"></div>
+
+      <aside class="dept-tasks-panel" id="pane-right">
         <div class="panel-head">
           <h3 id="panel-tasks-title"></h3>
         </div>
@@ -212,8 +216,9 @@
         </div>
         <button class="btn-primary" id="btn-exec-digest">📑 Ban Giám đốc tổng hợp báo cáo</button>
       </div>
-      <div class="reports-layout">
+      <div class="reports-layout" id="reports-layout">
         <div id="reports-list" class="reports-list"></div>
+        <div class="resizer" id="resize-reports" title="Kéo để chỉnh độ rộng • Nháy đúp để về mặc định"></div>
         <div class="report-reader-card">
           <div id="report-reader-head" class="canvas-head" style="flex-wrap:wrap;gap:8px;">
             <div>
