@@ -22,6 +22,7 @@
     <nav class="main-nav">
       <button class="nav-btn active" data-view="floor" id="nav-floor"></button>
       <button class="nav-btn" data-view="chat" id="nav-chat"></button>
+      <button class="nav-btn" data-view="meeting" id="nav-meeting"></button>
       <button class="nav-btn" data-view="inbox" id="nav-inbox">
         <span id="nav-inbox-text"></span>
         <span id="inbox-badge" class="count-badge hidden">0</span>
@@ -73,6 +74,23 @@
 
         <div class="search-wrap">
           <input type="search" id="dept-search" class="search-input" />
+        </div>
+      </div>
+
+      <!-- LIVE 2D OFFICE MAP + ACTIVITY FEED -->
+      <div class="office-stage-grid">
+        <div class="canvas-card">
+          <div class="canvas-head">
+            <strong id="map-title">🗺️ Bản đồ Văn phòng 2D (Bấm vào nhân vật để trò chuyện)</strong>
+            <span class="chip-mono" id="map-hint">60fps Live</span>
+          </div>
+          <canvas id="office-canvas" class="office-canvas"></canvas>
+        </div>
+        <div class="feed-card">
+          <div class="canvas-head">
+            <strong id="feed-title">⚡ Hoạt động trực tiếp</strong>
+          </div>
+          <div id="live-feed" class="live-feed"></div>
         </div>
       </div>
 
@@ -130,7 +148,23 @@
     </div>
   </section>
 
-  <!-- VIEW 3: CEO APPROVAL INBOX -->
+  <!-- VIEW 3: MEETING ROOM (ROUNDTABLE) -->
+  <section id="view-meeting" class="view">
+    <div class="container">
+      <div class="meeting-card">
+        <h2 id="meeting-title">🗣️ Phòng Họp Liên Phòng Ban</h2>
+        <p id="meeting-desc" class="muted" style="margin:6px 0 14px;"></p>
+        <div id="meeting-dept-picker" class="dept-picker"></div>
+        <form id="meeting-form" class="goal-form" style="margin-top:12px;">
+          <input type="text" id="meeting-topic" required />
+          <button type="submit" id="meeting-submit" class="btn-primary"></button>
+        </form>
+      </div>
+      <div id="meeting-output" class="meeting-output"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: CEO APPROVAL INBOX -->
   <section id="view-inbox" class="view">
     <div class="container">
       <div class="inbox-header">
@@ -189,6 +223,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+  <script src="/office-canvas.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

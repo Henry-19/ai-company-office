@@ -275,6 +275,14 @@ function appendAudit(entry) {
   fs.appendFileSync(AUDIT_LOG, JSON.stringify({ timestamp: new Date().toISOString(), ...entry }) + "\n", "utf8");
 }
 
+function getRecentAudit(limit = 20) {
+  if (!fs.existsSync(AUDIT_LOG)) return [];
+  const lines = fs.readFileSync(AUDIT_LOG, "utf8").trim().split(/\r?\n/).filter(Boolean);
+  return lines.slice(-limit).reverse().map((l) => {
+    try { return JSON.parse(l); } catch { return { action: "event", raw: l }; }
+  });
+}
+
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     let data = "";
@@ -551,7 +559,8 @@ const server = http.createServer(async (req, res) => {
           allocated_cap_usd: Number(allocated.toFixed(2))
         },
         departments,
-        tickets
+        tickets,
+        audit: getRecentAudit(18)
       });
     }
 
@@ -683,6 +692,83 @@ CHỈ TRẢ VỀ JSON THUẦN (không markdown) theo định dạng:
       );
 
       return sendJson(res, 201, { ok: true, summary: plan.summary, created });
+    }
+
+    if (req.method === "POST" && pathname === "/api/meeting") {
+      const { topic, deptIds, lang } = await readJsonBody(req);
+      const topicText = String(topic || "").trim();
+      if (!topicText) return sendJson(res, 400, { error: "Missing meeting topic" });
+      const isEn = lang === "en";
+      const allDepts = getDepartments();
+      const selectedIds = Array.isArray(deptIds) && deptIds.length
+        ? deptIds.slice(0, 4)
+        : ["02-product", "03-eng", "06-mkt", "08-legal"];
+      const participants = selectedIds
+        .map((id) => allDepts.find((d) => d.id === id))
+        .filter(Boolean);
+
+      const turns = [];
+      for (const dept of participants) {
+        const priorContext = turns.length
+          ? "\nPrevious speakers:\n" + turns.map((x) => `- ${x.deptName}: ${x.message}`).join("\n")
+          : "";
+        const sys = isEn
+          ? `You are the Senior Head of ${dept.enShortName} (${dept.id}) in a brief cross-department meeting. Give a sharp, practical 2-3 sentence opinion from your department's perspective in ENGLISH. Highlight 1 key risk or action.`
+          : `Bạn là Trưởng phòng Senior của ${dept.viName} (${dept.id}) trong cuộc họp ngắn liên phòng ban. Hãy phát biểu ngắn gọn 2-3 câu bằng TIẾNG VIỆT đúng góc nhìn chuyên môn của phòng, nêu rõ 1 rủi ro hoặc đề xuất hành động cụ thể.`;
+        let msg = "";
+        let modelUsed = "offline";
+        try {
+          const out = await generateHybridReply({
+            deptId: dept.id,
+            requestedModel: "auto",
+            systemPrompt: sys,
+            historySlice: [{ role: "user", text: `Meeting topic: ${topicText}${priorContext}` }]
+          });
+          if (out?.text) { msg = out.text.trim(); modelUsed = out.modelUsed; }
+        } catch {
+          msg = "";
+        }
+        if (!msg) {
+          msg = isEn
+            ? `[${dept.enShortName}] Key focus for "${topicText}": align with ${dept.enShortRole} SOP and verify dependencies before execution.`
+            : `[${dept.viName}] Đề xuất cho "${topicText}": rà soát theo quy trình ${dept.shortRole} và chốt rõ tiêu chí bàn giao trước khi triển khai.`;
+        }
+        turns.push({
+          deptId: dept.id,
+          icon: dept.icon,
+          deptName: isEn ? dept.enShortName : dept.viName,
+          modelUsed,
+          message: msg
+        });
+      }
+
+      // Executive Board final synthesis
+      let executiveSummary = "";
+      try {
+        const sumSys = isEn
+          ? "You are the Executive Board (01-exec). Summarize this meeting into a crisp 3-bullet action plan in ENGLISH with clear owner departments."
+          : "Bạn là Ban Giám đốc (01-exec). Hãy chốt cuộc họp thành 3 gạch đầu dòng hành động rõ ràng bằng TIẾNG VIỆT, ghi rõ phòng nào làm việc gì.";
+        const out = await generateHybridReply({
+          deptId: "01-exec",
+          requestedModel: "auto",
+          systemPrompt: sumSys,
+          historySlice: [{
+            role: "user",
+            text: `Topic: ${topicText}\n\nDiscussion:\n${turns.map((x) => `${x.deptName}: ${x.message}`).join("\n\n")}`
+          }]
+        });
+        if (out?.text) executiveSummary = out.text.trim();
+      } catch {
+        executiveSummary = "";
+      }
+      if (!executiveSummary) {
+        executiveSummary = isEn
+          ? `Executive Wrap-up: Convert the ${turns.length} department inputs into scoped tickets and route high-risk steps through CEO approval.`
+          : `Chốt của Ban Giám đốc: Chuyển ý kiến của ${turns.length} phòng thành đầu việc cụ thể trên Bảng công việc và giữ cổng duyệt Sếp ở bước phát hành.`;
+      }
+
+      appendAudit({ action: "meeting", topic: topicText.slice(0, 60), participants: selectedIds });
+      return sendJson(res, 200, { ok: true, topic: topicText, turns, executiveSummary });
     }
 
     if (req.method === "POST" && pathname === "/api/departments/toggle") {

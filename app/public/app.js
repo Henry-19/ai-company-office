@@ -5,13 +5,25 @@ let ACTIVE_DOC_TAB = "charter";
 let CHAT_CACHE = {};
 let LANG = localStorage.getItem("ai_company_lang") || "vi";
 let THEME = localStorage.getItem("ai_company_theme") || "light";
+let OFFICE_MAP = null;
+let MEETING_SELECTED = new Set(["02-product", "03-eng", "06-mkt", "08-legal"]);
 
 const I18N = {
   vi: {
     appTitle: "Văn phòng AI Công ty của bạn",
     navFloor: "🏢 Sảnh văn phòng",
     navChat: "💬 Trò chuyện phòng ban",
+    navMeeting: "🗣️ Phòng họp",
     navInbox: "✅ Cần bạn duyệt",
+    mapTitle: "🗺️ Bản đồ Văn phòng 2D (Bấm vào nhân vật để trò chuyện ngay)",
+    feedTitle: "⚡ Hoạt động trực tiếp",
+    feedEmpty: "Chưa có hoạt động mới.",
+    meetingTitle: "🗣️ Phòng Họp Liên Phòng Ban (Roundtable)",
+    meetingDesc: "Chọn tối đa 4 phòng ban tham gia và nhập chủ đề — từng Trưởng phòng sẽ phát biểu ngắn gọn theo chuyên môn rồi Ban Giám đốc chốt phương án hành động.",
+    meetingPlaceholder: "Ví dụ: Đánh giá ý tưởng làm web app học tiếng Anh + kênh YouTube kéo traffic...",
+    meetingSubmit: "🗣️ Bắt đầu họp",
+    meetingRunning: "⏳ Các trưởng phòng đang thảo luận...",
+    execWrap: "🧭 Chốt của Ban Giám đốc",
     aiOnline: "● AI Trực tuyến",
     aiOffline: "● Chế độ Offline (Chưa có API Key)",
     heroTitle: "Giao việc nhanh cho cả công ty",
@@ -84,7 +96,17 @@ const I18N = {
     appTitle: "AI Company Virtual Office",
     navFloor: "🏢 Office Floor",
     navChat: "💬 Department Chat",
+    navMeeting: "🗣️ Meeting Room",
     navInbox: "✅ Needs Approval",
+    mapTitle: "🗺️ Interactive 2D Office Floor (Click any avatar to chat)",
+    feedTitle: "⚡ Live Activity Feed",
+    feedEmpty: "No recent activity yet.",
+    meetingTitle: "🗣️ Cross-Department Meeting Room (Roundtable)",
+    meetingDesc: "Select up to 4 departments and enter a topic — each Senior Head weighs in from their perspective, then the Executive Board locks a 3-bullet action plan.",
+    meetingPlaceholder: "e.g., Evaluate launching a vocabulary web app + YouTube growth channel...",
+    meetingSubmit: "🗣️ Start Meeting",
+    meetingRunning: "⏳ Department heads are discussing...",
+    execWrap: "🧭 Executive Board Wrap-Up",
     aiOnline: "● AI Online",
     aiOffline: "● Offline Mode (No API Key)",
     heroTitle: "Assign a Company-Wide Goal",
@@ -172,7 +194,15 @@ function applyStaticLabels() {
   document.getElementById("company-name").textContent = t("appTitle");
   document.getElementById("nav-floor").textContent = t("navFloor");
   document.getElementById("nav-chat").textContent = t("navChat");
+  document.getElementById("nav-meeting").textContent = t("navMeeting");
   document.getElementById("nav-inbox-text").textContent = t("navInbox");
+  document.getElementById("map-title").textContent = t("mapTitle");
+  document.getElementById("feed-title").textContent = t("feedTitle");
+  document.getElementById("meeting-title").textContent = t("meetingTitle");
+  document.getElementById("meeting-desc").textContent = t("meetingDesc");
+  document.getElementById("meeting-topic").placeholder = t("meetingPlaceholder");
+  document.getElementById("meeting-submit").textContent = t("meetingSubmit");
+  if (OFFICE_MAP) OFFICE_MAP.setThemeAndLang(THEME === "dark", LANG);
 
   document.getElementById("hero-title").textContent = t("heroTitle");
   document.getElementById("hero-desc").textContent = t("heroDesc");
@@ -303,10 +333,53 @@ function renderAll() {
   badge.classList.toggle("hidden", hitlTasks === 0);
 
   renderFloor();
+  renderLiveFeed();
+  renderMeetingPicker();
+  if (OFFICE_MAP) {
+    OFFICE_MAP.setThemeAndLang(THEME === "dark", LANG);
+    OFFICE_MAP.syncDepartments(STATE.departments);
+  }
   renderChatRail();
   renderChatHeaderAndTasks();
   renderInbox();
   if (ACTIVE_VIEW === "chat") renderMessages(SELECTED_DEPT);
+}
+
+function renderLiveFeed() {
+  const el = document.getElementById("live-feed");
+  if (!el) return;
+  const items = STATE.audit || [];
+  if (!items.length) {
+    el.innerHTML = `<p class="muted">${t("feedEmpty")}</p>`;
+    return;
+  }
+  el.innerHTML = items.slice(0, 14).map((a) => {
+    const ts = (a.timestamp || "").slice(11, 19);
+    const target = a.dept || a.to || a.ticket_id || "";
+    const detail = a.modelUsed ? ` (${a.modelUsed})` : a.status ? ` → ${a.status}` : a.topic ? `: ${escapeHtml(a.topic)}` : "";
+    return `<div class="feed-item"><span class="feed-time">[${ts}]</span> <strong>${escapeHtml(a.action || "event")}</strong> ${escapeHtml(target)}${detail}</div>`;
+  }).join("");
+}
+
+function renderMeetingPicker() {
+  const picker = document.getElementById("meeting-dept-picker");
+  if (!picker) return;
+  picker.innerHTML = "";
+  for (const d of STATE.departments.filter((x) => x.id !== "01-exec")) {
+    const label = document.createElement("label");
+    label.className = "pick-chip";
+    const checked = MEETING_SELECTED.has(d.id) ? "checked" : "";
+    label.innerHTML = `<input type="checkbox" value="${d.id}" ${checked} /> <span>${d.icon} ${escapeHtml(deptLabel(d))}</span>`;
+    label.querySelector("input").onchange = (e) => {
+      if (e.target.checked) {
+        if (MEETING_SELECTED.size >= 4) { e.target.checked = false; showToast("Max 4 departments per meeting"); return; }
+        MEETING_SELECTED.add(d.id);
+      } else {
+        MEETING_SELECTED.delete(d.id);
+      }
+    };
+    picker.appendChild(label);
+  }
 }
 
 function renderFloor() {
@@ -653,7 +726,62 @@ document.getElementById("theme-toggle").onclick = () => {
   THEME = THEME === "dark" ? "light" : "dark";
   localStorage.setItem("ai_company_theme", THEME);
   applyTheme();
+  if (OFFICE_MAP) OFFICE_MAP.setThemeAndLang(THEME === "dark", LANG);
 };
+
+document.getElementById("meeting-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const topicInput = document.getElementById("meeting-topic");
+  const btn = document.getElementById("meeting-submit");
+  const outEl = document.getElementById("meeting-output");
+  const topic = topicInput.value.trim();
+  const deptIds = Array.from(MEETING_SELECTED);
+  if (!topic || !deptIds.length) return;
+
+  btn.disabled = true;
+  btn.textContent = t("meetingRunning");
+  if (OFFICE_MAP) OFFICE_MAP.setMeetingParticipants(deptIds);
+  outEl.innerHTML = `<div class="turn-card">${t("meetingRunning")}</div>`;
+
+  try {
+    const res = await fetch("/api/meeting", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic, deptIds, lang: LANG })
+    });
+    const data = await res.json();
+    outEl.innerHTML = (data.turns || []).map((turn) => `
+      <div class="turn-card">
+        <div class="turn-head">
+          <strong>${turn.icon} ${escapeHtml(turn.deptName)}</strong>
+          <span class="chip-mono">${escapeHtml(turn.modelUsed || "")}</span>
+        </div>
+        <div class="msg-bubble" style="padding:0;border:none;box-shadow:none;background:transparent;">${renderMarkdown(turn.message)}</div>
+      </div>
+    `).join("") + `
+      <div class="turn-card exec-summary">
+        <div class="turn-head"><strong>${t("execWrap")}</strong></div>
+        <div class="msg-bubble" style="padding:0;border:none;box-shadow:none;background:transparent;">${renderMarkdown(data.executiveSummary || "")}</div>
+      </div>
+    `;
+    fetchState();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = t("meetingSubmit");
+    setTimeout(() => { if (OFFICE_MAP) OFFICE_MAP.setMeetingParticipants([]); }, 6000);
+  }
+});
+
+// Initialize 2D Office Canvas
+const canvasEl = document.getElementById("office-canvas");
+if (canvasEl && window.VirtualOfficeCanvas) {
+  OFFICE_MAP = new window.VirtualOfficeCanvas(canvasEl, (deptId) => {
+    SELECTED_DEPT = deptId;
+    switchView("chat");
+    renderChatRail();
+    renderChatHeaderAndTasks();
+  });
+}
 document.getElementById("dept-search").addEventListener("input", renderFloor);
 
 document.getElementById("goal-form").addEventListener("submit", async (e) => {

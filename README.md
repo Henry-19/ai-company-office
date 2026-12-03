@@ -9,7 +9,8 @@ A turnkey, **zero-dependency** Virtual Office & Operating System for running a *
 ## Highlights
 - **12 Modular Departments (3 Tiers):** Executive, Product, Engineering, QA & Security, Design, Marketing & YouTube, Sales & Support, Legal & Compliance, Finance & FinOps, Agent HR & Self-Learning, Data & Analytics, and IT Ops / SRE.
 - **Friendly Virtual Office UI (Bilingual `🇻🇳 VI` / `🇬🇧 EN` + Light/Dark Theme):**
-  - **Live Office Floor:** See what every department is working on at a glance, filter by keyword, or split a 1-sentence company goal across departments automatically.
+  - **Interactive 2D Office Floor & Live Activity Feed:** 60fps HTML5 Canvas office floor with animated department avatars (typing at desks, chilling at the coffee lounge, alerting at the CEO approval desk, and gathering in the Meeting Room) with click-to-chat teleport.
+  - **Cross-Department Meeting Room (Roundtable):** Pick up to 4 departments, enter 1 topic, and run a real multi-department discussion followed by an Executive Board 3-bullet action plan.
   - **Direct Messenger-Style Chat:** Click any department to chat directly with its Senior AI Head—complete with rich Markdown rendering, quick prompt chips, 1-click **Save as Task**, and 1-click **Cross-Department Handoff**.
   - **CEO Approval Inbox (HITL Gate):** Approve or request revisions on high-impact external actions (deploys, publishing, spend, Legal/Security Vetoes).
 - **Hybrid AI Model Routing (DeepSeek V4 + Gemini 3.5 Flash Lite + Offline Fallback):**
