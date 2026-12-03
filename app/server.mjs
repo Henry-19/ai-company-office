@@ -18,6 +18,7 @@ const TICKETS_DIR = path.join(ROOT, "data", "tickets");
 const CHATS_DIR = path.join(ROOT, "data", "chats");
 const MEETINGS_DIR = path.join(ROOT, "data", "meetings");
 const REPORTS_DIR = path.join(ROOT, "projects", "reports");
+const DRAFTS_DIR = path.join(REPORTS_DIR, "dept-drafts");
 const LINKED_CONVERS_FILE = path.join(ROOT, "data", "linked-conversations.json");
 const AUDIT_LOG = path.join(ROOT, "data", "audit.jsonl");
 
@@ -25,6 +26,7 @@ fs.mkdirSync(TICKETS_DIR, { recursive: true });
 fs.mkdirSync(CHATS_DIR, { recursive: true });
 fs.mkdirSync(MEETINGS_DIR, { recursive: true });
 fs.mkdirSync(REPORTS_DIR, { recursive: true });
+fs.mkdirSync(DRAFTS_DIR, { recursive: true });
 
 // Load API keys from D:\AICompany\.env
 function loadEnvVar(name) {
@@ -308,13 +310,13 @@ function requiresHumanCeoApproval(ticket) {
   return false;
 }
 
-function getReports(limit = 30) {
-  if (!fs.existsSync(REPORTS_DIR)) return [];
+function readReportsFromDir(dir, scope, relPrefix) {
+  if (!fs.existsSync(dir)) return [];
   return fs
-    .readdirSync(REPORTS_DIR)
+    .readdirSync(dir)
     .filter((f) => f.endsWith(".md"))
     .map((f) => {
-      const full = path.join(REPORTS_DIR, f);
+      const full = path.join(dir, f);
       const stat = fs.statSync(full);
       const content = fs.readFileSync(full, "utf8");
       const titleMatch = content.match(/^#\s+(.+)$/m);
@@ -322,14 +324,21 @@ function getReports(limit = 30) {
       const ticketMatch = content.match(/\*\*(?:Ticket|Mã việc):\*\*\s*(.+)$/m);
       return {
         filename: f,
-        relPath: `projects/reports/${f}`,
+        scope,
+        relPath: `${relPrefix}/${f}`,
         title: titleMatch ? titleMatch[1].trim() : f,
-        author: authorMatch ? authorMatch[1].trim() : "01-exec",
-        ticketId: ticketMatch ? ticketMatch[1].trim() : "",
+        author: authorMatch ? authorMatch[1].trim() : "🧭 Ban Giám đốc (01-exec)",
+        ticketId: ticketMatch ? ticketMatch[1].trim() : (scope === "executive" ? "EXEC" : ""),
         updated_at: stat.mtime.toISOString(),
         content
       };
-    })
+    });
+}
+
+function getReports(limit = 40) {
+  const execs = readReportsFromDir(REPORTS_DIR, "executive", "projects/reports");
+  const drafts = readReportsFromDir(DRAFTS_DIR, "draft", "projects/reports/dept-drafts");
+  return [...execs, ...drafts]
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
     .slice(0, limit);
 }
@@ -1100,10 +1109,10 @@ CHỈ TRẢ VỀ JSON THUẦN (không markdown) theo định dạng:
 
             const filename = `${ticket.ticket_id}_${dept.id}.md`;
             const header = `# ${ticket.title}\n\n- **${isEn ? "Ticket" : "Mã việc"}:** ${ticket.ticket_id}\n- **${isEn ? "Department" : "Phòng báo cáo"}:** ${dept.icon} ${isEn ? dept.enShortName : dept.viName} (${dept.id})\n- **Model:** \`${modelUsed}\`\n- **Created:** ${new Date().toISOString().slice(0, 19).replace("T", " ")}\n\n---\n\n${bodyText}`;
-            fs.writeFileSync(path.join(REPORTS_DIR, filename), header, "utf8");
+            fs.writeFileSync(path.join(DRAFTS_DIR, filename), header, "utf8");
 
             const needsCeo = requiresHumanCeoApproval(ticket);
-            ticket.deliverables = Array.from(new Set([...(ticket.deliverables || []), `projects/reports/${filename}`]));
+            ticket.deliverables = Array.from(new Set([...(ticket.deliverables || []), `projects/reports/dept-drafts/${filename}`]));
             ticket.status = needsCeo ? "NEEDS_HUMAN_APPROVAL" : "DONE";
             ticket.comments.push({
               author: "01-exec",
@@ -1120,21 +1129,54 @@ CHỈ TRẢ VỀ JSON THUẦN (không markdown) theo định dạng:
         completed.push(...batchRes.filter(Boolean));
       }
 
-      // Executive Board sends ONE clean personal message to the CEO inside 01-exec chat
+      // Executive Board synthesizes ONE SINGLE Master Executive Report (never dumps raw drafts on CEO!)
+      let masterReportFile = "";
       let ceoMessage = "";
       if (completed.length) {
+        const masterSys = isEn
+          ? "You are the Executive Director (01-exec). Consolidate multiple department drafts into ONE single, crisp, deduplicated Master Report for the CEO in ENGLISH. Structure: (1) 3-line BLUF Summary, (2) Unified Action Plan (merge overlapping department items cleanly), (3) Key KPIs & Risks, (4) Top 1-2 Decisions Needed from CEO."
+          : "Bạn là Giám đốc điều hành (01-exec). Hãy tổng hợp các bản nháp của các phòng ban thành DUY NHẤT 1 BẢN BÁO CÁO TỔNG HỢP gọn gàng, loại bỏ trùng lặp để trình Sếp bằng TIẾNG VIỆT. Cấu trúc bắt buộc: (1) Tóm tắt 3 dòng (BLUF), (2) Kế hoạch hành động hợp nhất (gộp các phần trùng lặp), (3) KPI & Rủi ro chính, (4) Đúng 1–2 câu hỏi chốt cần Sếp duyệt.";
+        let masterBody = "";
+        try {
+          const mOut = await generateHybridReply({
+            deptId: "01-exec",
+            requestedModel: "auto",
+            systemPrompt: masterSys,
+            historySlice: [{
+              role: "user",
+              text: `Synthesize these ${completed.length} department drafts into ONE unified Master Executive Report:\n\n` +
+                completed.map((c) => `### ${c.dept} (${c.ticket_id}): ${c.title}\n${c.snippet}`).join("\n\n")
+            }]
+          });
+          if (mOut?.text) masterBody = mOut.text.trim();
+        } catch { masterBody = ""; }
+        if (!masterBody) {
+          masterBody = completed.map((c) => `- **${c.dept} (${c.ticket_id}):** ${c.title}`).join("\n");
+        }
+
+        const stamp = new Date().toISOString().slice(0, 10);
+        masterReportFile = `EXEC_MASTER_${stamp}_${Date.now().toString().slice(-4)}.md`;
+        const masterDoc = [
+          `# ${isEn ? "Master Executive Report" : "Báo cáo Tổng hợp của Giám đốc"} (${stamp})`,
+          ``,
+          `- **${isEn ? "Department" : "Phòng báo cáo"}:** 🧭 ${isEn ? "Executive Board" : "Ban Giám đốc"} (01-exec)`,
+          `- **${isEn ? "Consolidated Drafts" : "Đã gộp từ"}:** ${completed.length} ${isEn ? "department drafts" : "bản nháp phòng ban"} (${completed.map((c) => c.ticket_id).join(", ")})`,
+          ``,
+          `---`,
+          ``,
+          masterBody
+        ].join("\n");
+        fs.writeFileSync(path.join(REPORTS_DIR, masterReportFile), masterDoc, "utf8");
+
         const execSys = isEn
-          ? "You are the Chief of Staff / Executive Director (01-exec) messaging the Human CEO directly. Be concise, warm, and executive: summarize what the departments just completed and auto-approved, then ask the CEO ONLY 1-2 crisp Yes/No or choice questions on the biggest decisions needed."
-          : "Bạn là Giám đốc điều hành (01-exec) nhắn tin riêng báo cáo cho Sếp (CEO). Hãy viết thật ngắn gọn, dễ đọc, thân thiện: (1) Tóm tắt nhanh các phòng vừa làm xong việc gì và bạn đã tự duyệt việc nội bộ, (2) CHỈ hỏi ý kiến Sếp đúng 1–2 câu hỏi quan trọng nhất cần Sếp chốt để cả công ty chạy bước tiếp theo.";
+          ? "You are the Executive Director (01-exec) messaging the Human CEO directly. In 4-5 short lines MAX, say you consolidated all department work into 1 Master Report in 📁 Reports and ask ONLY the 1-2 key decisions needed."
+          : "Bạn là Giám đốc điều hành (01-exec) nhắn tin riêng ngắn gọn tối đa 5 dòng cho Sếp: báo đã gộp toàn bộ đầu việc vào 1 bản Báo cáo Tổng hợp duy nhất trong 📁 Báo cáo, tự duyệt việc nhỏ, và CHỈ hỏi đúng 1–2 câu chốt quan trọng nhất.";
         try {
           const out = await generateHybridReply({
             deptId: "01-exec",
             requestedModel: "auto",
             systemPrompt: execSys,
-            historySlice: [{
-              role: "user",
-              text: `Completed items (${completed.length}):\n` + completed.map((c) => `- ${c.ticket_id} (${c.dept}): ${c.title} [${c.needsCeo ? "Needs CEO" : "Auto-approved by Exec"}]\n  Summary: ${c.snippet}`).join("\n\n")
-            }]
+            historySlice: [{ role: "user", text: `Master Report (${masterReportFile}):\n${masterBody.slice(0, 1400)}` }]
           });
           if (out?.text) ceoMessage = out.text.trim();
         } catch { ceoMessage = ""; }

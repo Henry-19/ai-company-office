@@ -215,7 +215,13 @@
           <h2 id="reports-title">📁 Kho Báo cáo & Kế hoạch của Công ty</h2>
           <p id="reports-desc" class="muted"></p>
         </div>
-        <button class="btn-primary" id="btn-exec-digest">📑 Ban Giám đốc tổng hợp báo cáo</button>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <label class="switch-wrap">
+            <input type="checkbox" id="toggle-dept-drafts" />
+            <span id="lbl-show-drafts">Hiện nháp từng phòng</span>
+          </label>
+          <button class="btn-primary" id="btn-exec-digest">📑 Ban Giám đốc tổng hợp báo cáo</button>
+        </div>
       </div>
       <div class="reports-layout" id="reports-layout">
         <div id="reports-list" class="reports-list"></div>

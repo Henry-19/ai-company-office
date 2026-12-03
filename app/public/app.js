@@ -28,6 +28,7 @@ const I18N = {
     btnExecTriage: "🧭 Giám đốc tự lọc & duyệt việc nhỏ",
     btnAutopilot: "🤖 Giám đốc tự chạy hết & nhắn hỏi Sếp",
     autopilotRunning: "⏳ Giám đốc đang điều phối các phòng làm việc...",
+    lblShowDrafts: "Hiện nháp từng phòng",
     mapTitle: "🗺️ Bản đồ Văn phòng 2D (Bấm nhân vật vào phòng • Đường kẻ = đang tương tác)",
     tabInteractions: "🔗 Tương tác",
     tabAudit: "⚡ Hoạt động",
@@ -137,6 +138,7 @@ const I18N = {
     btnExecTriage: "🧭 Let Executive Auto-Approve Minor Items",
     btnAutopilot: "🤖 Executive Autopilot & Brief CEO",
     autopilotRunning: "⏳ Executive is running all open tasks...",
+    lblShowDrafts: "Show department drafts",
     mapTitle: "🗺️ Interactive 2D Office Floor (Click avatar to enter room • Dashed lines = live handoffs)",
     tabInteractions: "🔗 Interactions",
     tabAudit: "⚡ Activity",
@@ -255,6 +257,7 @@ function applyStaticLabels() {
   document.getElementById("btn-ask-report").textContent = t("btnAskReport");
   document.getElementById("btn-exec-triage").textContent = t("btnExecTriage");
   document.getElementById("btn-autopilot").textContent = t("btnAutopilot");
+  document.getElementById("lbl-show-drafts").textContent = t("lblShowDrafts");
   document.getElementById("map-title").textContent = t("mapTitle");
   document.getElementById("tab-interactions").textContent = t("tabInteractions");
   document.getElementById("tab-audit").textContent = t("tabAudit");
@@ -400,7 +403,7 @@ function renderAll() {
   badge.textContent = String(hitlTasks);
   badge.classList.toggle("hidden", hitlTasks === 0);
 
-  const repCount = (STATE.reports || []).length;
+  const repCount = (STATE.reports || []).filter((r) => r.scope === "executive").length;
   const repBadge = document.getElementById("reports-badge");
   repBadge.textContent = String(repCount);
   repBadge.classList.toggle("hidden", repCount === 0);
@@ -904,7 +907,8 @@ function renderReportsVault() {
   const bodyEl = document.getElementById("report-reader-body");
   if (!listEl) return;
 
-  const reports = STATE.reports || [];
+  const showDrafts = document.getElementById("toggle-dept-drafts")?.checked || false;
+  const reports = (STATE.reports || []).filter((r) => showDrafts || r.scope === "executive");
   listEl.innerHTML = "";
   if (!reports.length) {
     listEl.innerHTML = `<div class="report-item">${t("noReportsYet")}</div>`;
@@ -1014,6 +1018,8 @@ async function executeTicketAndReport(ticket_id, btnEl) {
     if (btnEl) { btnEl.disabled = false; btnEl.textContent = t("btnExecuteReport"); }
   }
 }
+
+document.getElementById("toggle-dept-drafts").onchange = renderReportsVault;
 
 document.getElementById("btn-exec-digest").onclick = async () => {
   const btn = document.getElementById("btn-exec-digest");
