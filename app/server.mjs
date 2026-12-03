@@ -785,6 +785,10 @@ CHỈ TRẢ VỀ JSON THUẦN (không markdown) theo định dạng:
         .filter(Boolean);
 
       // Run in parallel batches of 4 so even 13-department All-Hands finishes quickly
+      const allTickets = getTickets();
+      const ownershipDoc = fs.existsSync(path.join(ROOT, "protocols", "PROJECT_OWNERSHIP.md"))
+        ? fs.readFileSync(path.join(ROOT, "protocols", "PROJECT_OWNERSHIP.md"), "utf8")
+        : "";
       const turns = [];
       const batchSize = 4;
       for (let i = 0; i < participants.length; i += batchSize) {
@@ -794,9 +798,13 @@ CHỈ TRẢ VỀ JSON THUẦN (không markdown) theo định dạng:
           : "";
         const batchResults = await Promise.all(
           batch.map(async (dept) => {
+            const myTickets = allTickets.filter((t) => t.to_dept === dept.id && t.status !== "DONE");
+            const ticketSummary = myTickets.length
+              ? myTickets.map((t) => `- ${t.ticket_id} [${t.status}]: ${t.title}`).join("\n")
+              : "No open tickets right now (Available / Standby).";
             const sys = isEn
-              ? `You are the Senior Head of ${dept.enShortName} (${dept.id}) in a company meeting. Give a sharp, practical 2-sentence opinion from your department's perspective in ENGLISH. Include 1 concrete action or risk and mention if you need to coordinate with another department.`
-              : `Bạn là Trưởng phòng Senior của ${dept.viName} (${dept.id}) trong cuộc họp công ty. Hãy phát biểu ngắn gọn 2 câu bằng TIẾNG VIỆT đúng góc nhìn chuyên môn của phòng, nêu rõ 1 hành động/rủi ro cụ thể và phòng nào cần phối hợp cùng.`;
+              ? `You are the Senior Head of ${dept.enShortName} (${dept.id}) in our real 13-department AI Company. Answer strictly based on your ACTUAL charter, ACTUAL open tickets, and ACTUAL assigned projects below—NEVER invent fake projects or non-existent departments. Reply in 2-3 crisp ENGLISH sentences.\n\n[YOUR CHARTER]\n${dept.docs.charter.slice(0, 1000)}\n\n[YOUR ACTUAL OPEN TICKETS]\n${ticketSummary}\n\n[COMPANY PROJECT OWNERSHIP]\n${ownershipDoc}`
+              : `Bạn là Trưởng phòng Senior của ${dept.viName} (${dept.id}) trong Công ty AI 13 phòng ban thực tế của Sếp. BẮT BUỘC trả lời dựa đúng trên HỒ SƠ THẬT, ĐẦU VIỆC THẬT và DỰ ÁN THẬT bên dưới — TUYỆT ĐỐI KHÔNG bịa dự án hay tên phòng không tồn tại. Trả lời ngắn gọn 2-3 câu bằng TIẾNG VIỆT.\n\n[HỒ SƠ PHÒNG BAN]\n${dept.docs.charter.slice(0, 1000)}\n\n[ĐẦU VIỆC THẬT ĐANG MỞ TẠI PHÒNG]\n${ticketSummary}\n\n[BẢNG PHÂN CÔNG DỰ ÁN THẬT]\n${ownershipDoc}`;
             let msg = "";
             let modelUsed = "offline";
             try {
