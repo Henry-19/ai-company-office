@@ -87,10 +87,14 @@
           <canvas id="office-canvas" class="office-canvas"></canvas>
         </div>
         <div class="feed-card">
-          <div class="canvas-head">
-            <strong id="feed-title">⚡ Hoạt động trực tiếp</strong>
+          <div class="canvas-head" style="gap:6px;">
+            <div class="segmented" style="width:100%;justify-content:space-between;">
+              <button class="seg-btn active" id="tab-interactions" style="flex:1;"></button>
+              <button class="seg-btn" id="tab-audit" style="flex:1;"></button>
+            </div>
           </div>
-          <div id="live-feed" class="live-feed"></div>
+          <div id="interactions-feed" class="live-feed"></div>
+          <div id="live-feed" class="live-feed hidden"></div>
         </div>
       </div>
 
@@ -139,11 +143,23 @@
         <div class="panel-head">
           <h3 id="panel-tasks-title"></h3>
         </div>
-        <form id="quick-task-form" class="quick-task-form">
+        <form id="quick-task-form" class="quick-task-form" style="flex-direction:column;">
           <input type="text" id="quick-task-title" required />
-          <button type="submit" id="quick-task-btn" class="btn-small"></button>
+          <div style="display:flex;gap:6px;">
+            <select id="quick-task-priority" class="btn-outline" style="flex:1;padding:6px;">
+              <option value="P1">P1 — High</option>
+              <option value="P0">P0 — Critical</option>
+              <option value="P2">P2 — Normal</option>
+            </select>
+            <button type="submit" id="quick-task-btn" class="btn-small"></button>
+          </div>
         </form>
         <div id="dept-task-list" class="task-stack"></div>
+
+        <div class="panel-head" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+          <h3 id="panel-room-interactions-title"></h3>
+        </div>
+        <div id="dept-interactions-list" class="task-stack"></div>
       </aside>
     </div>
   </section>
@@ -152,15 +168,28 @@
   <section id="view-meeting" class="view">
     <div class="container">
       <div class="meeting-card">
-        <h2 id="meeting-title">🗣️ Phòng Họp Liên Phòng Ban</h2>
-        <p id="meeting-desc" class="muted" style="margin:6px 0 14px;"></p>
-        <div id="meeting-dept-picker" class="dept-picker"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h2 id="meeting-title">🗣️ Phòng Họp Liên Phòng Ban</h2>
+          <span id="meeting-selected-count" class="chip-mono"></span>
+        </div>
+        <p id="meeting-desc" class="muted" style="margin:6px 0 12px;"></p>
+        <div class="preset-bar">
+          <button type="button" class="btn-outline" id="preset-all"></button>
+          <button type="button" class="btn-outline" id="preset-webapp"></button>
+          <button type="button" class="btn-outline" id="preset-social"></button>
+          <button type="button" class="btn-outline" id="preset-clear"></button>
+        </div>
+        <div id="meeting-dept-picker" class="dept-picker" style="margin-top:10px;"></div>
         <form id="meeting-form" class="goal-form" style="margin-top:12px;">
           <input type="text" id="meeting-topic" required />
           <button type="submit" id="meeting-submit" class="btn-primary"></button>
         </form>
       </div>
       <div id="meeting-output" class="meeting-output"></div>
+      <div class="meeting-history-wrap" style="margin-top:22px;">
+        <h3 id="meeting-history-title" style="margin-bottom:10px;font-size:14px;color:var(--muted);"></h3>
+        <div id="meeting-history-list" class="inbox-list"></div>
+      </div>
     </div>
   </section>
 

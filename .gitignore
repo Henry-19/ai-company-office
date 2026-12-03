@@ -1,6 +1,7 @@
 .env
 data/audit.jsonl
 data/chats/*.json
+data/meetings/*.json
 node_modules/
 .DS_Store
 Thumbs.db

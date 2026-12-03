@@ -25,11 +25,12 @@
     "12-it-ops":  { x: 660, y: 385, color: "#14b8a6" }
   };
 
+  // 13 seats around the central Meeting Room table (supports All-Hands!)
   const MEETING_SEATS = [
-    { x: 435, y: 185 },
-    { x: 525, y: 185 },
-    { x: 435, y: 255 },
-    { x: 525, y: 255 }
+    { x: 405, y: 182 }, { x: 442, y: 176 }, { x: 480, y: 174 }, { x: 518, y: 176 }, { x: 555, y: 182 },
+    { x: 565, y: 220 }, { x: 555, y: 258 },
+    { x: 518, y: 266 }, { x: 480, y: 268 }, { x: 442, y: 266 }, { x: 405, y: 258 },
+    { x: 395, y: 220 }, { x: 480, y: 220 }
   ];
 
   const LOUNGE_SPOTS = [
@@ -53,6 +54,7 @@
       this.ctx = canvas.getContext("2d");
       this.onSelectDept = onSelectDept;
       this.agents = new Map();
+      this.interactions = [];
       this.meetingDeptIds = [];
       this.hoveredId = null;
       this.lang = "vi";
@@ -73,6 +75,10 @@
     setMeetingParticipants(deptIds) {
       this.meetingDeptIds = Array.isArray(deptIds) ? deptIds : [];
       this.recomputeTargets();
+    }
+
+    syncInteractions(interactions) {
+      this.interactions = Array.isArray(interactions) ? interactions : [];
     }
 
     syncDepartments(depts) {
@@ -329,9 +335,51 @@
       ctx.textAlign = "left";
     }
 
+    drawInteractions() {
+      const ctx = this.ctx;
+      const activeFlows = this.interactions.filter(
+        (f) => f.active && f.from_dept && f.to_dept && this.agents.has(f.from_dept) && this.agents.has(f.to_dept) && f.from_dept !== f.to_dept
+      );
+      for (const f of activeFlows) {
+        const a = this.agents.get(f.from_dept);
+        const b = this.agents.get(f.to_dept);
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2 - 28;
+        const color = f.type === "veto" ? "#ef4444" : f.type === "approval" ? "#f59e0b" : "#3b82f6";
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([6, 5]);
+        ctx.lineDashOffset = -this.t * 0.6;
+        ctx.moveTo(a.x, a.y);
+        ctx.quadraticCurveTo(mx, my, b.x, b.y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.72;
+        ctx.stroke();
+
+        // Moving packet dot along the quadratic Bezier curve
+        const u = ((this.t * 0.012) % 1);
+        const inv = 1 - u;
+        const px = inv * inv * a.x + 2 * inv * u * mx + u * u * b.x;
+        const py = inv * inv * a.y + 2 * inv * u * my + u * u * b.y;
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     loop() {
       this.t++;
       this.drawFloor();
+      this.drawInteractions();
       for (const a of this.agents.values()) {
         this.drawAgent(a);
       }

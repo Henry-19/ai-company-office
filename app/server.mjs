@@ -16,10 +16,12 @@ const PUBLIC_DIR = path.join(__dirname, "public");
 const DEPTS_DIR = path.join(ROOT, "departments");
 const TICKETS_DIR = path.join(ROOT, "data", "tickets");
 const CHATS_DIR = path.join(ROOT, "data", "chats");
+const MEETINGS_DIR = path.join(ROOT, "data", "meetings");
 const AUDIT_LOG = path.join(ROOT, "data", "audit.jsonl");
 
 fs.mkdirSync(TICKETS_DIR, { recursive: true });
 fs.mkdirSync(CHATS_DIR, { recursive: true });
+fs.mkdirSync(MEETINGS_DIR, { recursive: true });
 
 // Load API keys from D:\AICompany\.env
 function loadEnvVar(name) {
@@ -293,6 +295,52 @@ function appendAudit(entry) {
   fs.appendFileSync(AUDIT_LOG, JSON.stringify({ timestamp: new Date().toISOString(), ...entry }) + "\n", "utf8");
 }
 
+function getRecentMeetings(limit = 8) {
+  if (!fs.existsSync(MEETINGS_DIR)) return [];
+  return fs
+    .readdirSync(MEETINGS_DIR)
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => {
+      try { return JSON.parse(fs.readFileSync(path.join(MEETINGS_DIR, f), "utf8")); }
+      catch { return null; }
+    })
+    .filter(Boolean)
+    .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
+    .slice(0, limit);
+}
+
+function buildInteractions(tickets, meetings) {
+  const flows = [];
+  for (const tk of tickets) {
+    flows.push({
+      id: tk.ticket_id,
+      type: tk.status === "VETOED" ? "veto" : tk.status === "NEEDS_HUMAN_APPROVAL" ? "approval" : "handoff",
+      from_dept: tk.from_dept || "ceo",
+      to_dept: tk.to_dept,
+      title: tk.title,
+      status: tk.status,
+      priority: tk.priority || "P1",
+      active: tk.status !== "DONE",
+      timestamp: tk.updated_at || tk.created_at
+    });
+  }
+  for (const mt of meetings.slice(0, 5)) {
+    flows.push({
+      id: mt.meeting_id,
+      type: "meeting",
+      from_dept: "01-exec",
+      to_dept: (mt.participants || []).join(", "),
+      participants: mt.participants || [],
+      title: mt.topic,
+      status: "DONE",
+      priority: "P1",
+      active: false,
+      timestamp: mt.created_at
+    });
+  }
+  return flows.sort((a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""));
+}
+
 function getRecentAudit(limit = 20) {
   if (!fs.existsSync(AUDIT_LOG)) return [];
   const lines = fs.readFileSync(AUDIT_LOG, "utf8").trim().split(/\r?\n/).filter(Boolean);
@@ -559,6 +607,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && pathname === "/api/state") {
       const departments = getDepartments();
       const tickets = getTickets();
+      const meetings = getRecentMeetings(8);
+      const interactions = buildInteractions(tickets, meetings);
       const allocated = departments.filter((d) => d.enabled).reduce((s, d) => s + d.daily_budget_cap_usd, 0);
       return sendJson(res, 200, {
         workspacePath: ROOT,
@@ -578,7 +628,9 @@ const server = http.createServer(async (req, res) => {
         },
         departments,
         tickets,
-        audit: getRecentAudit(18)
+        meetings,
+        interactions,
+        audit: getRecentAudit(20)
       });
     }
 
@@ -726,60 +778,68 @@ CHỈ TRẢ VỀ JSON THUẦN (không markdown) theo định dạng:
       const isEn = lang === "en";
       const allDepts = getDepartments();
       const selectedIds = Array.isArray(deptIds) && deptIds.length
-        ? deptIds.slice(0, 4)
-        : ["02-product", "03-eng", "06-mkt", "08-legal"];
+        ? deptIds
+        : ["02-product", "03-eng", "06-mkt", "13-media-qa-growth", "08-legal"];
       const participants = selectedIds
         .map((id) => allDepts.find((d) => d.id === id))
         .filter(Boolean);
 
+      // Run in parallel batches of 4 so even 13-department All-Hands finishes quickly
       const turns = [];
-      for (const dept of participants) {
+      const batchSize = 4;
+      for (let i = 0; i < participants.length; i += batchSize) {
+        const batch = participants.slice(i, i + batchSize);
         const priorContext = turns.length
-          ? "\nPrevious speakers:\n" + turns.map((x) => `- ${x.deptName}: ${x.message}`).join("\n")
+          ? "\nKey points raised so far:\n" + turns.slice(-4).map((x) => `- ${x.deptName}: ${x.message.slice(0, 140)}`).join("\n")
           : "";
-        const sys = isEn
-          ? `You are the Senior Head of ${dept.enShortName} (${dept.id}) in a brief cross-department meeting. Give a sharp, practical 2-3 sentence opinion from your department's perspective in ENGLISH. Highlight 1 key risk or action.`
-          : `Bạn là Trưởng phòng Senior của ${dept.viName} (${dept.id}) trong cuộc họp ngắn liên phòng ban. Hãy phát biểu ngắn gọn 2-3 câu bằng TIẾNG VIỆT đúng góc nhìn chuyên môn của phòng, nêu rõ 1 rủi ro hoặc đề xuất hành động cụ thể.`;
-        let msg = "";
-        let modelUsed = "offline";
-        try {
-          const out = await generateHybridReply({
-            deptId: dept.id,
-            requestedModel: "auto",
-            systemPrompt: sys,
-            historySlice: [{ role: "user", text: `Meeting topic: ${topicText}${priorContext}` }]
-          });
-          if (out?.text) { msg = out.text.trim(); modelUsed = out.modelUsed; }
-        } catch {
-          msg = "";
-        }
-        if (!msg) {
-          msg = isEn
-            ? `[${dept.enShortName}] Key focus for "${topicText}": align with ${dept.enShortRole} SOP and verify dependencies before execution.`
-            : `[${dept.viName}] Đề xuất cho "${topicText}": rà soát theo quy trình ${dept.shortRole} và chốt rõ tiêu chí bàn giao trước khi triển khai.`;
-        }
-        turns.push({
-          deptId: dept.id,
-          icon: dept.icon,
-          deptName: isEn ? dept.enShortName : dept.viName,
-          modelUsed,
-          message: msg
-        });
+        const batchResults = await Promise.all(
+          batch.map(async (dept) => {
+            const sys = isEn
+              ? `You are the Senior Head of ${dept.enShortName} (${dept.id}) in a company meeting. Give a sharp, practical 2-sentence opinion from your department's perspective in ENGLISH. Include 1 concrete action or risk and mention if you need to coordinate with another department.`
+              : `Bạn là Trưởng phòng Senior của ${dept.viName} (${dept.id}) trong cuộc họp công ty. Hãy phát biểu ngắn gọn 2 câu bằng TIẾNG VIỆT đúng góc nhìn chuyên môn của phòng, nêu rõ 1 hành động/rủi ro cụ thể và phòng nào cần phối hợp cùng.`;
+            let msg = "";
+            let modelUsed = "offline";
+            try {
+              const out = await generateHybridReply({
+                deptId: dept.id,
+                requestedModel: "auto",
+                systemPrompt: sys,
+                historySlice: [{ role: "user", text: `Meeting topic: ${topicText}${priorContext}` }]
+              });
+              if (out?.text) { msg = out.text.trim(); modelUsed = out.modelUsed; }
+            } catch {
+              msg = "";
+            }
+            if (!msg) {
+              msg = isEn
+                ? `[${dept.enShortName}] Key focus for "${topicText}": align with ${dept.enShortRole} SOP and coordinate handoffs.`
+                : `[${dept.viName}] Đề xuất cho "${topicText}": triển khai theo quy trình ${dept.shortRole} và phối hợp bàn giao liên phòng.`;
+            }
+            return {
+              deptId: dept.id,
+              icon: dept.icon,
+              deptName: isEn ? dept.enShortName : dept.viName,
+              modelUsed,
+              message: msg
+            };
+          })
+        );
+        turns.push(...batchResults);
       }
 
       // Executive Board final synthesis
       let executiveSummary = "";
       try {
         const sumSys = isEn
-          ? "You are the Executive Board (01-exec). Summarize this meeting into a crisp 3-bullet action plan in ENGLISH with clear owner departments."
-          : "Bạn là Ban Giám đốc (01-exec). Hãy chốt cuộc họp thành 3 gạch đầu dòng hành động rõ ràng bằng TIẾNG VIỆT, ghi rõ phòng nào làm việc gì.";
+          ? "You are the Executive Board (01-exec). Summarize this multi-department meeting into a crisp 3-5 bullet action plan in ENGLISH naming exact owner departments and inter-department handoffs."
+          : "Bạn là Ban Giám đốc (01-exec). Hãy chốt cuộc họp thành 3-5 gạch đầu dòng hành động rõ ràng bằng TIẾNG VIỆT, ghi rõ phòng nào chủ trì và bàn giao cho phòng nào.";
         const out = await generateHybridReply({
           deptId: "01-exec",
           requestedModel: "auto",
           systemPrompt: sumSys,
           historySlice: [{
             role: "user",
-            text: `Topic: ${topicText}\n\nDiscussion:\n${turns.map((x) => `${x.deptName}: ${x.message}`).join("\n\n")}`
+            text: `Topic: ${topicText}\n\nDiscussion (${turns.length} departments):\n${turns.map((x) => `${x.deptName}: ${x.message}`).join("\n\n")}`
           }]
         });
         if (out?.text) executiveSummary = out.text.trim();
@@ -792,8 +852,18 @@ CHỈ TRẢ VỀ JSON THUẦN (không markdown) theo định dạng:
           : `Chốt của Ban Giám đốc: Chuyển ý kiến của ${turns.length} phòng thành đầu việc cụ thể trên Bảng công việc và giữ cổng duyệt Sếp ở bước phát hành.`;
       }
 
-      appendAudit({ action: "meeting", topic: topicText.slice(0, 60), participants: selectedIds });
-      return sendJson(res, 200, { ok: true, topic: topicText, turns, executiveSummary });
+      const meetingId = `MTG-${Date.now().toString().slice(-6)}`;
+      const record = {
+        meeting_id: meetingId,
+        topic: topicText,
+        participants: participants.map((p) => p.id),
+        turns,
+        executiveSummary,
+        created_at: new Date().toISOString()
+      };
+      fs.writeFileSync(path.join(MEETINGS_DIR, `${meetingId}.json`), JSON.stringify(record, null, 2), "utf8");
+      appendAudit({ action: "meeting", topic: topicText.slice(0, 60), participants: record.participants });
+      return sendJson(res, 200, { ok: true, ...record });
     }
 
     if (req.method === "POST" && pathname === "/api/departments/toggle") {

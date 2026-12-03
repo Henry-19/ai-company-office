@@ -15,15 +15,26 @@ const I18N = {
     navChat: "💬 Trò chuyện phòng ban",
     navMeeting: "🗣️ Phòng họp",
     navInbox: "✅ Cần bạn duyệt",
-    mapTitle: "🗺️ Bản đồ Văn phòng 2D (Bấm vào nhân vật để trò chuyện ngay)",
-    feedTitle: "⚡ Hoạt động trực tiếp",
+    mapTitle: "🗺️ Bản đồ Văn phòng 2D (Bấm nhân vật vào phòng • Đường kẻ = đang tương tác)",
+    tabInteractions: "🔗 Tương tác",
+    tabAudit: "⚡ Hoạt động",
     feedEmpty: "Chưa có hoạt động mới.",
-    meetingTitle: "🗣️ Phòng Họp Liên Phòng Ban (Roundtable)",
-    meetingDesc: "Chọn tối đa 4 phòng ban tham gia và nhập chủ đề — từng Trưởng phòng sẽ phát biểu ngắn gọn theo chuyên môn rồi Ban Giám đốc chốt phương án hành động.",
-    meetingPlaceholder: "Ví dụ: Đánh giá ý tưởng làm web app học tiếng Anh + kênh YouTube kéo traffic...",
+    interactionsEmpty: "Chưa có luồng tương tác liên phòng.",
+    roomInteractionsTitle: "🔗 Tương tác của phòng này",
+    noRoomInteractions: "Phòng này chưa có bàn giao chéo nào.",
+    meetingTitle: "🗣️ Phòng Họp Công Ty (Không giới hạn số phòng)",
+    meetingDesc: "Chọn bao nhiêu phòng tùy ý (hoặc bấm Họp toàn công ty 13 phòng) — các Trưởng phòng sẽ họp song song rồi Ban Giám đốc chốt kế hoạch hành động.",
+    meetingPlaceholder: "Ví dụ: Kế hoạch quý này để ra mắt Web App + đạt 1,000 followers trong 2 tuần...",
     meetingSubmit: "🗣️ Bắt đầu họp",
-    meetingRunning: "⏳ Các trưởng phòng đang thảo luận...",
+    meetingRunning: "⏳ Các trưởng phòng đang họp song song...",
     execWrap: "🧭 Chốt của Ban Giám đốc",
+    meetingToTasks: "✨ Tự động tạo việc từ biên bản họp này",
+    meetingHistoryTitle: "📜 Biên bản các cuộc họp gần đây",
+    presetAll: "🌐 Toàn công ty (13 phòng)",
+    presetWebApp: "💻 Team Web/App (6 phòng)",
+    presetSocial: "🎬 Team YouTube & MXH (6 phòng)",
+    presetClear: "🗑️ Bỏ chọn hết",
+    selectedCount: (n) => `Đang chọn ${n} phòng`,
     aiOnline: "● AI Trực tuyến",
     aiOffline: "● Chế độ Offline (Chưa có API Key)",
     heroTitle: "Giao việc nhanh cho cả công ty",
@@ -98,15 +109,26 @@ const I18N = {
     navChat: "💬 Department Chat",
     navMeeting: "🗣️ Meeting Room",
     navInbox: "✅ Needs Approval",
-    mapTitle: "🗺️ Interactive 2D Office Floor (Click any avatar to chat)",
-    feedTitle: "⚡ Live Activity Feed",
+    mapTitle: "🗺️ Interactive 2D Office Floor (Click avatar to enter room • Dashed lines = live handoffs)",
+    tabInteractions: "🔗 Interactions",
+    tabAudit: "⚡ Activity",
     feedEmpty: "No recent activity yet.",
-    meetingTitle: "🗣️ Cross-Department Meeting Room (Roundtable)",
-    meetingDesc: "Select up to 4 departments and enter a topic — each Senior Head weighs in from their perspective, then the Executive Board locks a 3-bullet action plan.",
-    meetingPlaceholder: "e.g., Evaluate launching a vocabulary web app + YouTube growth channel...",
+    interactionsEmpty: "No cross-department interactions yet.",
+    roomInteractionsTitle: "🔗 Room Interactions (In / Out)",
+    noRoomInteractions: "No cross-department handoffs for this room yet.",
+    meetingTitle: "🗣️ Company Meeting Room (Unlimited Departments)",
+    meetingDesc: "Pick any number of departments (or launch a 13-department All-Hands) — Senior Heads discuss in parallel and the Executive Board locks a concrete action plan.",
+    meetingPlaceholder: "e.g., Plan this sprint to ship our Web App + hit 1,000 followers in 14 days...",
     meetingSubmit: "🗣️ Start Meeting",
-    meetingRunning: "⏳ Department heads are discussing...",
+    meetingRunning: "⏳ Department heads are discussing in parallel...",
     execWrap: "🧭 Executive Board Wrap-Up",
+    meetingToTasks: "✨ Auto-Create Tasks from This Meeting",
+    meetingHistoryTitle: "📜 Recent Meeting Minutes",
+    presetAll: "🌐 All-Hands (13 Depts)",
+    presetWebApp: "💻 Web/App Team (6 Depts)",
+    presetSocial: "🎬 YouTube & Social Team (6 Depts)",
+    presetClear: "🗑️ Clear All",
+    selectedCount: (n) => `${n} departments selected`,
     aiOnline: "● AI Online",
     aiOffline: "● Offline Mode (No API Key)",
     heroTitle: "Assign a Company-Wide Goal",
@@ -197,11 +219,19 @@ function applyStaticLabels() {
   document.getElementById("nav-meeting").textContent = t("navMeeting");
   document.getElementById("nav-inbox-text").textContent = t("navInbox");
   document.getElementById("map-title").textContent = t("mapTitle");
-  document.getElementById("feed-title").textContent = t("feedTitle");
+  document.getElementById("tab-interactions").textContent = t("tabInteractions");
+  document.getElementById("tab-audit").textContent = t("tabAudit");
+  document.getElementById("panel-room-interactions-title").textContent = t("roomInteractionsTitle");
   document.getElementById("meeting-title").textContent = t("meetingTitle");
   document.getElementById("meeting-desc").textContent = t("meetingDesc");
   document.getElementById("meeting-topic").placeholder = t("meetingPlaceholder");
   document.getElementById("meeting-submit").textContent = t("meetingSubmit");
+  document.getElementById("meeting-history-title").textContent = t("meetingHistoryTitle");
+  document.getElementById("preset-all").textContent = t("presetAll");
+  document.getElementById("preset-webapp").textContent = t("presetWebApp");
+  document.getElementById("preset-social").textContent = t("presetSocial");
+  document.getElementById("preset-clear").textContent = t("presetClear");
+  document.getElementById("meeting-selected-count").textContent = t("selectedCount")(MEETING_SELECTED.size);
   if (OFFICE_MAP) OFFICE_MAP.setThemeAndLang(THEME === "dark", LANG);
 
   document.getElementById("hero-title").textContent = t("heroTitle");
@@ -333,16 +363,122 @@ function renderAll() {
   badge.classList.toggle("hidden", hitlTasks === 0);
 
   renderFloor();
+  renderInteractionsFeed();
   renderLiveFeed();
   renderMeetingPicker();
+  renderMeetingHistory();
   if (OFFICE_MAP) {
     OFFICE_MAP.setThemeAndLang(THEME === "dark", LANG);
     OFFICE_MAP.syncDepartments(STATE.departments);
+    OFFICE_MAP.syncInteractions(STATE.interactions || []);
   }
   renderChatRail();
   renderChatHeaderAndTasks();
   renderInbox();
   if (ACTIVE_VIEW === "chat") renderMessages(SELECTED_DEPT);
+}
+
+function shortDept(id) {
+  if (id === "ceo") return "👤 CEO";
+  const d = (STATE?.departments || []).find((x) => x.id === id);
+  return d ? `${d.icon} ${deptLabel(d)}` : id;
+}
+
+function renderInteractionsFeed() {
+  const el = document.getElementById("interactions-feed");
+  if (!el) return;
+  const flows = STATE.interactions || [];
+  if (!flows.length) {
+    el.innerHTML = `<p class="muted">${t("interactionsEmpty")}</p>`;
+    return;
+  }
+  el.innerHTML = "";
+  for (const f of flows.slice(0, 14)) {
+    const div = document.createElement("div");
+    div.className = "flow-card";
+    const badgeCls = f.status === "DONE" ? "state-idle" : (f.type === "veto" || f.type === "approval") ? "state-hitl" : "state-busy";
+    const toText = f.type === "meeting" ? `🗣️ ${(f.participants || []).length} depts` : shortDept(f.to_dept);
+    div.innerHTML = `
+      <div class="flow-route">
+        <span>${escapeHtml(shortDept(f.from_dept))} → ${escapeHtml(toText)}</span>
+        <span class="state-badge ${badgeCls}">${t("statusMap")[f.status] || f.status}</span>
+      </div>
+      <div class="flow-title">${escapeHtml(f.title)}</div>
+    `;
+    div.onclick = () => {
+      if (f.type === "meeting") { switchView("meeting"); return; }
+      if (STATE.departments.some((d) => d.id === f.to_dept)) {
+        SELECTED_DEPT = f.to_dept;
+        switchView("chat");
+        renderChatRail();
+        renderChatHeaderAndTasks();
+      }
+    };
+    el.appendChild(div);
+  }
+}
+
+function renderMeetingHistory() {
+  const el = document.getElementById("meeting-history-list");
+  if (!el) return;
+  const list = STATE.meetings || [];
+  el.innerHTML = "";
+  if (!list.length) {
+    el.innerHTML = `<p class="muted">${t("feedEmpty")}</p>`;
+    return;
+  }
+  for (const mt of list) {
+    const div = document.createElement("div");
+    div.className = "inbox-item";
+    div.style.cursor = "pointer";
+    div.innerHTML = `
+      <div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px;">
+          <span class="chip-mono">${mt.meeting_id}</span>
+          <span class="state-badge state-busy">${(mt.participants || []).length} depts</span>
+          <span class="muted">${(mt.created_at || "").slice(0, 16).replace("T", " ")}</span>
+        </div>
+        <strong>${escapeHtml(mt.topic)}</strong>
+      </div>
+      <button class="btn-outline">View</button>
+    `;
+    div.onclick = () => renderMeetingResult(mt);
+    el.appendChild(div);
+  }
+}
+
+function renderMeetingResult(data) {
+  const outEl = document.getElementById("meeting-output");
+  outEl.innerHTML = (data.turns || []).map((turn) => `
+    <div class="turn-card">
+      <div class="turn-head">
+        <strong>${turn.icon} ${escapeHtml(turn.deptName)}</strong>
+        <span class="chip-mono">${escapeHtml(turn.modelUsed || "")}</span>
+      </div>
+      <div class="msg-bubble" style="padding:0;border:none;box-shadow:none;background:transparent;">${renderMarkdown(turn.message)}</div>
+    </div>
+  `).join("") + `
+    <div class="turn-card exec-summary">
+      <div class="turn-head">
+        <strong>${t("execWrap")}</strong>
+        <button class="btn-small" id="btn-meeting-to-tasks">${t("meetingToTasks")}</button>
+      </div>
+      <div class="msg-bubble" style="padding:0;border:none;box-shadow:none;background:transparent;">${renderMarkdown(data.executiveSummary || "")}</div>
+    </div>
+  `;
+  const btn = document.getElementById("btn-meeting-to-tasks");
+  if (btn) {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      await fetch("/api/company-goal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ goal: `${data.topic} — ${data.executiveSummary}`, lang: LANG })
+      });
+      showToast("✓ Tasks created from meeting!");
+      fetchState();
+    };
+  }
 }
 
 function renderLiveFeed() {
@@ -365,21 +501,19 @@ function renderMeetingPicker() {
   const picker = document.getElementById("meeting-dept-picker");
   if (!picker) return;
   picker.innerHTML = "";
-  for (const d of STATE.departments.filter((x) => x.id !== "01-exec")) {
+  for (const d of STATE.departments) {
     const label = document.createElement("label");
     label.className = "pick-chip";
     const checked = MEETING_SELECTED.has(d.id) ? "checked" : "";
     label.innerHTML = `<input type="checkbox" value="${d.id}" ${checked} /> <span>${d.icon} ${escapeHtml(deptLabel(d))}</span>`;
     label.querySelector("input").onchange = (e) => {
-      if (e.target.checked) {
-        if (MEETING_SELECTED.size >= 4) { e.target.checked = false; showToast("Max 4 departments per meeting"); return; }
-        MEETING_SELECTED.add(d.id);
-      } else {
-        MEETING_SELECTED.delete(d.id);
-      }
+      if (e.target.checked) MEETING_SELECTED.add(d.id);
+      else MEETING_SELECTED.delete(d.id);
+      document.getElementById("meeting-selected-count").textContent = t("selectedCount")(MEETING_SELECTED.size);
     };
     picker.appendChild(label);
   }
+  document.getElementById("meeting-selected-count").textContent = t("selectedCount")(MEETING_SELECTED.size);
 }
 
 function renderFloor() {
@@ -508,19 +642,38 @@ function renderChatHeaderAndTasks() {
     const stClass = tk.status === "DONE" ? "state-idle" : (tk.status === "NEEDS_HUMAN_APPROVAL" || tk.status === "VETOED") ? "state-hitl" : "state-busy";
     card.innerHTML = `
       <div class="task-card-top">
-        <span class="chip-mono">${tk.ticket_id}</span>
+        <span class="chip-mono">${tk.ticket_id} • ${tk.priority || "P1"}</span>
         <span class="state-badge ${stClass}">${t("statusMap")[tk.status] || tk.status}</span>
       </div>
       <div class="task-title">${escapeHtml(tk.title)}</div>
       <div class="task-btns">
-        ${tk.status !== "DONE" ? `<button class="mini-btn" data-done="${tk.ticket_id}">${t("btnMarkDone")}</button>` : ""}
+        ${tk.status === "OPEN" ? `<button class="mini-btn" data-status-id="${tk.ticket_id}" data-next="IN_PROGRESS">▶ Start</button>` : ""}
+        ${tk.status !== "DONE" ? `<button class="mini-btn" data-status-id="${tk.ticket_id}" data-next="DONE">${t("btnMarkDone")}</button>` : ""}
+        <button class="mini-btn" data-handoff="${escapeHtml(tk.title)}">${t("btnHandoff")}</button>
         <button class="mini-btn" data-copy="${escapeHtml(tk.title)}">${t("btnCopyAgy")}</button>
       </div>
     `;
     list.appendChild(card);
   }
-  list.querySelectorAll("[data-done]").forEach((b) => (b.onclick = () => updateTicketStatus(b.dataset.done, "DONE")));
+  list.querySelectorAll("[data-status-id]").forEach((b) => (b.onclick = () => updateTicketStatus(b.dataset.statusId, b.dataset.next)));
+  list.querySelectorAll("[data-handoff]").forEach((b) => (b.onclick = () => openHandoffModal(b.dataset.handoff, "")));
   list.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copyAntigravityPrompt(dept.id, b.dataset.copy)));
+
+  // Room-specific Inbound / Outbound Interactions
+  const rInt = document.getElementById("dept-interactions-list");
+  if (rInt) {
+    const related = (STATE.interactions || []).filter(
+      (f) => f.from_dept === dept.id || f.to_dept === dept.id || (f.participants || []).includes(dept.id)
+    );
+    if (!related.length) {
+      rInt.innerHTML = `<p class="muted">${t("noRoomInteractions")}</p>`;
+    } else {
+      rInt.innerHTML = related.slice(0, 6).map((f) => {
+        const dir = f.from_dept === dept.id ? `→ ${shortDept(f.to_dept)}` : `← ${shortDept(f.from_dept)}`;
+        return `<div class="flow-card"><div class="flow-route"><span>${escapeHtml(dir)}</span><span class="chip-mono">${f.id}</span></div><div class="flow-title">${escapeHtml(f.title)}</div></div>`;
+      }).join("");
+    }
+  }
 }
 
 async function loadChat(deptId) {
@@ -678,11 +831,11 @@ function buildInboxCard(tk, targetName, isUrgent) {
   return div;
 }
 
-async function createQuickTask(to_dept, title, from_dept = "ceo", description = "") {
+async function createQuickTask(to_dept, title, from_dept = "ceo", description = "", priority = "P1") {
   await fetch("/api/tickets", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ to_dept, from_dept, title, description })
+    body: JSON.stringify({ to_dept, from_dept, title, description, priority })
   });
   showToast("✓ Saved");
   fetchState();
@@ -729,6 +882,36 @@ document.getElementById("theme-toggle").onclick = () => {
   if (OFFICE_MAP) OFFICE_MAP.setThemeAndLang(THEME === "dark", LANG);
 };
 
+document.getElementById("tab-interactions").onclick = () => {
+  document.getElementById("tab-interactions").classList.add("active");
+  document.getElementById("tab-audit").classList.remove("active");
+  document.getElementById("interactions-feed").classList.remove("hidden");
+  document.getElementById("live-feed").classList.add("hidden");
+};
+document.getElementById("tab-audit").onclick = () => {
+  document.getElementById("tab-audit").classList.add("active");
+  document.getElementById("tab-interactions").classList.remove("active");
+  document.getElementById("live-feed").classList.remove("hidden");
+  document.getElementById("interactions-feed").classList.add("hidden");
+};
+
+document.getElementById("preset-all").onclick = () => {
+  MEETING_SELECTED = new Set((STATE?.departments || []).map((d) => d.id));
+  renderMeetingPicker();
+};
+document.getElementById("preset-webapp").onclick = () => {
+  MEETING_SELECTED = new Set(["02-product", "05-design", "03-eng", "04-qa-sec", "08-legal", "12-it-ops"]);
+  renderMeetingPicker();
+};
+document.getElementById("preset-social").onclick = () => {
+  MEETING_SELECTED = new Set(["06-mkt", "13-media-qa-growth", "05-design", "08-legal", "11-data", "09-finance"]);
+  renderMeetingPicker();
+};
+document.getElementById("preset-clear").onclick = () => {
+  MEETING_SELECTED = new Set();
+  renderMeetingPicker();
+};
+
 document.getElementById("meeting-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const topicInput = document.getElementById("meeting-topic");
@@ -741,7 +924,7 @@ document.getElementById("meeting-form").addEventListener("submit", async (e) => 
   btn.disabled = true;
   btn.textContent = t("meetingRunning");
   if (OFFICE_MAP) OFFICE_MAP.setMeetingParticipants(deptIds);
-  outEl.innerHTML = `<div class="turn-card">${t("meetingRunning")}</div>`;
+  outEl.innerHTML = `<div class="turn-card">${t("meetingRunning")} (${deptIds.length} depts)</div>`;
 
   try {
     const res = await fetch("/api/meeting", {
@@ -750,25 +933,12 @@ document.getElementById("meeting-form").addEventListener("submit", async (e) => 
       body: JSON.stringify({ topic, deptIds, lang: LANG })
     });
     const data = await res.json();
-    outEl.innerHTML = (data.turns || []).map((turn) => `
-      <div class="turn-card">
-        <div class="turn-head">
-          <strong>${turn.icon} ${escapeHtml(turn.deptName)}</strong>
-          <span class="chip-mono">${escapeHtml(turn.modelUsed || "")}</span>
-        </div>
-        <div class="msg-bubble" style="padding:0;border:none;box-shadow:none;background:transparent;">${renderMarkdown(turn.message)}</div>
-      </div>
-    `).join("") + `
-      <div class="turn-card exec-summary">
-        <div class="turn-head"><strong>${t("execWrap")}</strong></div>
-        <div class="msg-bubble" style="padding:0;border:none;box-shadow:none;background:transparent;">${renderMarkdown(data.executiveSummary || "")}</div>
-      </div>
-    `;
+    renderMeetingResult(data);
     fetchState();
   } finally {
     btn.disabled = false;
     btn.textContent = t("meetingSubmit");
-    setTimeout(() => { if (OFFICE_MAP) OFFICE_MAP.setMeetingParticipants([]); }, 6000);
+    setTimeout(() => { if (OFFICE_MAP) OFFICE_MAP.setMeetingParticipants([]); }, 7000);
   }
 });
 
@@ -827,8 +997,9 @@ document.getElementById("chat-form").addEventListener("submit", (e) => {
 document.getElementById("quick-task-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = document.getElementById("quick-task-title");
+  const prio = document.getElementById("quick-task-priority")?.value || "P1";
   if (!input.value.trim()) return;
-  await createQuickTask(SELECTED_DEPT, input.value.trim());
+  await createQuickTask(SELECTED_DEPT, input.value.trim(), "ceo", "", prio);
   input.value = "";
 });
 

@@ -409,7 +409,16 @@ body {
 .feed-time { font-family: Consolas, monospace; font-size: 10.5px; color: var(--muted); }
 
 /* MEETING ROOM */
+.preset-bar { display: flex; flex-wrap: wrap; gap: 7px; }
 .dept-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.flow-card {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 9px; padding: 9px 10px; font-size: 12px; cursor: pointer;
+  transition: border-color 0.15s;
+}
+.flow-card:hover { border-color: var(--primary); }
+.flow-route { font-weight: 700; display: flex; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+.flow-title { color: var(--muted); line-height: 1.35; }
 .pick-chip {
   display: inline-flex; align-items: center; gap: 6px;
   background: var(--surface-2); border: 1px solid var(--border);
