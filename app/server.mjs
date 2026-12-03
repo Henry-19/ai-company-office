@@ -566,7 +566,7 @@ async function callGemini(systemPrompt, contents) {
       contents,
       generationConfig: {
         temperature: 0.4,
-        maxOutputTokens: 1200
+        maxOutputTokens: 4096
       }
     })
   });
@@ -586,6 +586,7 @@ async function callDeepSeek(modelName, systemPrompt, historyMsgs) {
 
   let lastErr = null;
   for (const m of candidates) {
+    const isReasoningModel = m.includes("pro") || m.includes("reasoner");
     const res = await fetch("https://api.deepseek.com/chat/completions", {
       method: "POST",
       headers: {
@@ -599,7 +600,7 @@ async function callDeepSeek(modelName, systemPrompt, historyMsgs) {
           ...historyMsgs.map((x) => ({ role: x.role === "user" ? "user" : "assistant", content: x.text }))
         ],
         temperature: 0.4,
-        max_tokens: 1400
+        max_tokens: isReasoningModel ? 8192 : 4096
       })
     });
     if (res.ok) {
